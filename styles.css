@@ -1,0 +1,1098 @@
+:root {
+  --bg: #FAF8F4;
+  --surface: #FFFFFF;
+  --surface-soft: #F4EFE6;
+  --border: #E6DFD3;
+  --border-strong: #D5CBB9;
+  --text: #2A2622;
+  --text-muted: #6C655C;
+  --text-subtle: #8F877D;
+
+  /* 청원기도 (Days 1-27): 차분한 청회색 */
+  --petition: #496378;
+  --petition-dark: #384E60;
+  --petition-soft: #EDF2F6;
+  --petition-border: #CBD8E2;
+
+  /* 감사기도 (Days 28-54): 온화한 세이지 그린 */
+  --thanks: #5C7254;
+  --thanks-dark: #495C42;
+  --thanks-soft: #EFF4EC;
+  --thanks-border: #CCD9C6;
+
+  /* 금빛 포인트 */
+  --gold: #B08E52;
+  --gold-soft: #F8F3E8;
+
+  /* 기본 글자 크기 (설정에서 변경 가능) */
+  --font-base: 18px;
+  --font-prayer: 20px;
+
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --shadow-sm: 0 2px 10px rgba(42, 38, 34, 0.04);
+  --shadow-md: 0 6px 24px rgba(42, 38, 34, 0.06);
+}
+
+html[data-font-size="large"] {
+  --font-base: 20px;
+  --font-prayer: 23px;
+}
+
+html[data-font-size="xlarge"] {
+  --font-base: 22px;
+  --font-prayer: 26px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", "Malgun Gothic", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: var(--font-base);
+  line-height: 1.65;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+}
+
+.app-shell {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 상단 바 */
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: rgba(250, 248, 244, 0.92);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+  padding-top: env(safe-area-inset-top);
+}
+
+.header-inner {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 14px 20px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.app-brand {
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.header-date {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+/* 본문 영역 */
+.main-content {
+  flex: 1;
+  width: 100%;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 20px 18px calc(92px + env(safe-area-inset-bottom));
+}
+
+/* 하단 내비게이션 */
+.bottom-nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-top: 1px solid var(--border);
+  padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  max-width: 680px;
+  margin: 0 auto;
+}
+
+@media (min-width: 681px) {
+  .bottom-nav {
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+    border-top-left-radius: 18px;
+    border-top-right-radius: 18px;
+  }
+}
+
+.nav-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 6px 4px;
+  border-radius: 12px;
+  color: var(--text-subtle);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.18s ease, background-color 0.18s ease;
+}
+
+.nav-btn:hover {
+  background-color: var(--surface-soft);
+}
+
+.nav-btn.is-active {
+  color: var(--petition);
+}
+
+.nav-btn.is-active.phase-thanks {
+  color: var(--thanks);
+}
+
+.nav-icon {
+  width: 24px;
+  height: 24px;
+}
+
+/* 카드 & 섹션 */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 22px 20px;
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 16px;
+}
+
+.card-soft {
+  background: var(--surface-soft);
+  border-color: var(--border);
+  box-shadow: none;
+}
+
+.card-title {
+  margin: 0 0 12px;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.card-subtitle {
+  margin: 0 0 14px;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+
+/* 배지 */
+.badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.badge-petition {
+  background: var(--petition-soft);
+  color: var(--petition-dark);
+  border: 1px solid var(--petition-border);
+}
+
+.badge-thanks {
+  background: var(--thanks-soft);
+  color: var(--thanks-dark);
+  border: 1px solid var(--thanks-border);
+}
+
+.badge-neutral {
+  background: var(--surface-soft);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+}
+
+.badge-done {
+  background: var(--gold-soft);
+  color: #7A5E29;
+  border: 1px solid #E5D4B3;
+}
+
+/* 오늘 히어로 */
+.day-hero {
+  margin: 4px 0 6px;
+  font-size: 1.85rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.25;
+}
+
+.day-hero-sub {
+  margin: 0 0 16px;
+  font-size: 0.92rem;
+  color: var(--text-muted);
+}
+
+.mystery-heading {
+  margin: 0 0 14px;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.decade-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.decade-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.decade-num {
+  flex-shrink: 0;
+  font-size: 0.82rem;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.decade-text {
+  font-size: 0.96rem;
+  line-height: 1.55;
+  color: var(--text);
+}
+
+/* 지향 목록 */
+.intention-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.intention-item {
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  border-left: 3px solid var(--gold);
+  font-size: 0.96rem;
+  line-height: 1.55;
+}
+
+/* 버튼 */
+.btn-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.btn-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.btn {
+  appearance: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  padding: 15px 20px;
+  min-height: 52px;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: transform 0.08s ease, background-color 0.16s ease, border-color 0.16s ease, opacity 0.16s ease;
+  text-decoration: none;
+}
+
+.btn:active {
+  transform: scale(0.985);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.btn-full {
+  width: 100%;
+}
+
+.btn-primary {
+  background: var(--petition);
+  color: #FFFFFF;
+}
+
+.btn-primary:hover {
+  background: var(--petition-dark);
+}
+
+.btn-primary.phase-thanks {
+  background: var(--thanks);
+}
+
+.btn-primary.phase-thanks:hover {
+  background: var(--thanks-dark);
+}
+
+.btn-secondary {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+
+.btn-secondary:hover {
+  background: var(--surface-soft);
+}
+
+.btn-soft {
+  background: var(--surface-soft);
+  color: var(--text);
+  border-color: var(--border);
+}
+
+.btn-soft:hover {
+  background: #ECE4D7;
+}
+
+.btn-done {
+  background: var(--gold-soft);
+  color: #6B5121;
+  border-color: #DECAA3;
+}
+
+.btn-small {
+  min-height: 40px;
+  padding: 8px 14px;
+  font-size: 0.86rem;
+  border-radius: var(--radius-sm);
+}
+
+.btn-danger-soft {
+  background: #FAF0EE;
+  color: #8C3D35;
+  border-color: #E8CBC7;
+}
+
+/* 안내 배너 */
+.banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  background: var(--gold-soft);
+  border: 1px solid #E5D4B3;
+  margin-bottom: 14px;
+  font-size: 0.88rem;
+  color: #5E4820;
+}
+
+/* 기도 안내 화면 */
+.step-pills {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  margin-bottom: 14px;
+  scrollbar-width: none;
+}
+
+.step-pills::-webkit-scrollbar {
+  display: none;
+}
+
+.step-pill {
+  flex-shrink: 0;
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  border-radius: 999px;
+  padding: 6px 13px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.step-pill.is-current {
+  background: var(--petition);
+  color: #FFFFFF;
+  border-color: var(--petition);
+}
+
+.step-pill.is-current.phase-thanks {
+  background: var(--thanks);
+  border-color: var(--thanks);
+}
+
+.step-pill.is-passed {
+  background: var(--surface-soft);
+  color: var(--text);
+}
+
+.prayer-card {
+  padding: 26px 22px;
+}
+
+.prayer-meta {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.prayer-decade-banner {
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--petition-soft);
+  border: 1px solid var(--petition-border);
+  color: var(--petition-dark);
+  font-size: 0.94rem;
+  font-weight: 600;
+  margin-bottom: 18px;
+  line-height: 1.5;
+}
+
+.prayer-decade-banner.phase-thanks {
+  background: var(--thanks-soft);
+  border-color: var(--thanks-border);
+  color: var(--thanks-dark);
+}
+
+.prayer-title {
+  margin: 0 0 16px;
+  font-size: 1.32rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.prayer-body {
+  font-size: var(--font-prayer);
+  line-height: 1.88;
+  color: var(--text);
+  white-space: pre-line;
+  margin: 0 0 20px;
+}
+
+.prayer-note {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  margin-bottom: 18px;
+  line-height: 1.55;
+}
+
+.prayer-divider {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 20px 0;
+}
+
+/* 묵주 구슬 카운터 */
+.bead-section {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 18px 14px;
+  margin-bottom: 18px;
+  text-align: center;
+}
+
+.bead-count-label {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-bottom: 14px;
+}
+
+.bead-count-label strong {
+  color: var(--text);
+  font-size: 1.15rem;
+}
+
+.bead-track {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.bead {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+  background: var(--surface);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-subtle);
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.bead.is-done {
+  background: var(--petition);
+  border-color: var(--petition);
+  color: #FFFFFF;
+}
+
+.bead.is-done.phase-thanks {
+  background: var(--thanks);
+  border-color: var(--thanks);
+}
+
+.bead.is-current {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 4px rgba(176, 142, 82, 0.22);
+  color: var(--text);
+  transform: scale(1.08);
+}
+
+.bead-tap-btn {
+  width: 100%;
+  min-height: 62px;
+  font-size: 1.08rem;
+  border-radius: var(--radius-md);
+}
+
+.prayer-controls {
+  display: flex;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.prayer-controls .btn-prev {
+  flex: 0 0 auto;
+  min-width: 92px;
+}
+
+.prayer-controls .btn-next {
+  flex: 1;
+}
+
+/* 54일 진행 현황 그리드 */
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.summary-box {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 12px 10px;
+  text-align: center;
+}
+
+.summary-label {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.summary-value {
+  font-size: 1.12rem;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.phase-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 16px 0 10px;
+}
+
+.phase-section-title {
+  font-size: 0.98rem;
+  font-weight: 800;
+  margin: 0;
+}
+
+.phase-section-title.petition {
+  color: var(--petition-dark);
+}
+
+.phase-section-title.thanks {
+  color: var(--thanks-dark);
+}
+
+.novena-row-wrap {
+  margin-bottom: 10px;
+}
+
+.novena-row-label {
+  font-size: 0.78rem;
+  color: var(--text-subtle);
+  margin-bottom: 5px;
+}
+
+.days-row {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 5px;
+}
+
+.day-cell {
+  aspect-ratio: 1 / 1;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  position: relative;
+  transition: transform 0.1s ease, border-color 0.15s ease;
+}
+
+.day-cell:active {
+  transform: scale(0.94);
+}
+
+.day-cell.is-completed.petition {
+  background: var(--petition);
+  border-color: var(--petition);
+  color: #FFFFFF;
+}
+
+.day-cell.is-completed.thanks {
+  background: var(--thanks);
+  border-color: var(--thanks);
+  color: #FFFFFF;
+}
+
+.day-cell.is-no-record {
+  background: var(--surface);
+  border-style: dashed;
+  border-color: var(--border-strong);
+  color: var(--text-subtle);
+}
+
+.day-cell.is-future {
+  background: #F7F4EE;
+  border-color: #ECE6DC;
+  color: #B4ACA0;
+}
+
+.day-cell.is-today {
+  box-shadow: 0 0 0 2.5px var(--gold);
+  border-color: var(--gold);
+}
+
+.day-cell.is-selected {
+  outline: 2.5px solid var(--text);
+  outline-offset: 1px;
+}
+
+.legend-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 14px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  display: inline-block;
+}
+
+.legend-dot.petition {
+  background: var(--petition);
+}
+
+.legend-dot.thanks {
+  background: var(--thanks);
+}
+
+.legend-dot.no-record {
+  background: var(--surface);
+  border: 1.5px dashed var(--border-strong);
+}
+
+.legend-dot.today {
+  background: var(--bg);
+  border: 2px solid var(--gold);
+}
+
+/* 폼 요소 */
+.field {
+  margin-bottom: 18px;
+}
+
+.field:last-child {
+  margin-bottom: 0;
+}
+
+.field-label {
+  display: block;
+  font-size: 0.92rem;
+  font-weight: 700;
+  margin-bottom: 7px;
+  color: var(--text);
+}
+
+.field-help {
+  margin: 6px 0 0;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.input,
+.textarea {
+  width: 100%;
+  padding: 13px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.98rem;
+  line-height: 1.55;
+}
+
+.input:focus,
+.textarea:focus {
+  outline: none;
+  border-color: var(--petition);
+  background: var(--surface);
+}
+
+.textarea {
+  min-height: 120px;
+  resize: vertical;
+}
+
+/* 라디오 선택 카드 */
+.choice-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.choice-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border);
+  background: var(--bg);
+  cursor: pointer;
+}
+
+.choice-card.is-selected {
+  border-color: var(--petition);
+  background: var(--petition-soft);
+}
+
+.choice-card input[type="radio"] {
+  margin-top: 4px;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--petition);
+}
+
+.choice-title {
+  font-weight: 700;
+  font-size: 0.96rem;
+  display: block;
+  margin-bottom: 2px;
+}
+
+.choice-desc {
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  display: block;
+}
+
+/* 세그먼트 버튼 (글자 크기 등) */
+.segment-group {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.segment-btn {
+  appearance: none;
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+  color: var(--text-muted);
+  border-radius: var(--radius-sm);
+  padding: 11px 8px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.segment-btn.is-active {
+  background: var(--petition);
+  border-color: var(--petition);
+  color: #FFFFFF;
+}
+
+/* 지향 편집 행 */
+.intention-edit-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.intention-edit-row .input {
+  flex: 1;
+}
+
+.time-select-row {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 10px;
+}
+
+.icon-btn {
+  appearance: none;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-muted);
+  border-radius: var(--radius-sm);
+  min-width: 44px;
+  height: 48px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.icon-btn:hover {
+  background: var(--surface-soft);
+}
+
+/* 접이식 영역 */
+details.accordion {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  padding: 14px 16px;
+}
+
+details.accordion summary {
+  font-weight: 700;
+  font-size: 0.96rem;
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+details.accordion summary::-webkit-details-marker {
+  display: none;
+}
+
+details.accordion summary::after {
+  content: "열기";
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+details.accordion[open] summary::after {
+  content: "닫기";
+}
+
+.accordion-body {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+/* 스위치 */
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+}
+
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 52px;
+  height: 30px;
+  flex-shrink: 0;
+}
+
+.switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.slider {
+  position: absolute;
+  inset: 0;
+  background-color: #D4CCC0;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.slider::before {
+  content: "";
+  position: absolute;
+  height: 24px;
+  width: 24px;
+  left: 3px;
+  top: 3px;
+  background-color: #FFFFFF;
+  border-radius: 50%;
+  transition: transform 0.2s ease;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+}
+
+.switch input:checked + .slider {
+  background-color: var(--petition);
+}
+
+.switch input:checked + .slider::before {
+  transform: translateX(22px);
+}
+
+/* 토스트 */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(84px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  background: #2A2622;
+  color: #FAF8F4;
+  padding: 12px 20px;
+  border-radius: 999px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  box-shadow: var(--shadow-md);
+  z-index: 50;
+  max-width: calc(100vw - 36px);
+  text-align: center;
+}
+
+/* 온보딩 */
+.welcome-hero {
+  text-align: center;
+  padding: 10px 0 6px;
+}
+
+.welcome-title {
+  margin: 0 0 10px;
+  font-size: 1.65rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.welcome-desc {
+  margin: 0;
+  font-size: 0.94rem;
+  color: var(--text-muted);
+  line-height: 1.7;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
