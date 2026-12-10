@@ -5,18 +5,41 @@
   const WEEKDAYS_KO = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
   const MODE_3 = ['joyful', 'sorrowful', 'glorious'];
   const MODE_4 = ['joyful', 'sorrowful', 'glorious', 'luminous'];
+  const BEAD_COOLDOWN_MS = 1800;
 
   let prayerData = null;
   let state = loadState();
   let currentTab = 'today';
-  let activeDay = null; // null이면 오늘 날짜 기준 자동 계산
+  let activeDay = null; // null이면 현재 진행 일차 자동 선택
   let selectedProgressDay = null;
   let toastTimer = null;
   let reminderTimer = null;
+  let beadCooldownUntil = 0;
+  let beadCooldownTimer = null;
+  let justSlidBeadNum = null;
+  let audioCtx = null;
+
+  const SVG_MYSTERIES = new Set([
+    'joyful-4',
+    'joyful-5',
+    'sorrowful-5',
+    'glorious-5',
+    'luminous-4',
+    'luminous-5'
+  ]);
+
+  function getMysteryImageUrl(mysteryKey, decadeNum) {
+    const key = `${mysteryKey}-${decadeNum}`;
+    const ext = SVG_MYSTERIES.has(key) ? 'svg' : 'jpg';
+    return `./images/${key}.${ext}`;
+  }
 
   function defaultState() {
     return {
       startDate: null,
+      cycleStartedAt: null,
+      currentCycle: 1,
+      completedCycles: [],
       mysteryMode: '3',
       intentions: [],
       completedDays: {},
@@ -27,6 +50,7 @@
         thanksgivingClosing: ''
       },
       fontSize: 'normal',
+      beadSound: true,
       reminder: {
         enabled: false,
         time: '21:00',
@@ -49,6 +73,10 @@
       return {
         ...base,
         ...parsed,
+        currentCycle: typeof parsed.currentCycle === 'number' && parsed.currentCycle >= 1 ? parsed.currentCycle : 1,
+        cycleStartedAt: parsed.cycleStartedAt || parsed.startDate || null,
+        completedCycles: Array.isArray(parsed.completedCycles) ? parsed.completedCycles : [],
+        beadSound: typeof parsed.beadSound === 'boolean' ? parsed.beadSound : true,
         customOfferings: { ...base.customOfferings, ...(parsed.customOfferings || {}) },
         reminder: { ...base.reminder, ...(parsed.reminder || {}) },
         prayerSession: { ...base.prayerSession, ...(parsed.prayerSession || {}) },
@@ -58,6 +86,65 @@
     } catch {
       return defaultState();
     }
+  }
+
+  // 잔잔한 나무 묵주알 넘기는 소리 (Web Audio API)
+  function playBeadClickSound() {
+    if (!state.beadSound) return;
+    try {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return;
+      if (!audioCtx) audioCtx = new AudioContextClass();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      const filter = audioCtx.createBiquadFilter();
+
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(210, now + 0.045);
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(950, now);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.11, now + 0.004);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.055);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      osc.start(now);
+      osc.stop(now + 0.06);
+    } catch {
+      // 오디오 미지원 환경 무시
+    }
+  }
+
+  function startNextCycle() {
+    const finishedCycleNum = state.currentCycle || 1;
+    const record = {
+      cycleNumber: finishedCycleNum,
+      startedAt: state.cycleStartedAt || state.startDate || getTodayString(),
+      completedAt: new Date().toISOString(),
+      totalDays: 54,
+      mysteryMode: state.mysteryMode,
+      intentions: state.intentions.map((s) => s.trim()).filter(Boolean)
+    };
+    state.completedCycles = [record, ...(state.completedCycles || [])];
+    state.currentCycle = finishedCycleNum + 1;
+    state.cycleStartedAt = getTodayString();
+    state.startDate = getTodayString();
+    state.completedDays = {};
+    state.prayerSession = { day: 1, stepIndex: 0, beadCount: 0 };
+    activeDay = null;
+    selectedProgressDay = 1;
+    saveState();
+    showToast(`제${state.currentCycle}차 54일 묵주기도를 시작합니다.`);
+    render();
   }
 
   function saveState() {
@@ -525,6 +612,9 @@
         .filter(Boolean);
 
       state.startDate = startDate;
+      state.cycleStartedAt = startDate;
+      state.currentCycle = 1;
+      state.completedCycles = [];
       state.mysteryMode = mode;
       state.intentions = intentions;
       state.completedDays = {};
@@ -562,8 +652,9 @@
       `;
     } else if (allDone) {
       statusBanner = `
-        <div class="banner">
-          <span>54일 묵주기도를 모두 완료했습니다. (${counts.total} / 54일)</span>
+        <div class="banner" style="flex-direction:column; align-items:stretch; gap:10px;">
+          <span>제${state.currentCycle}차 54일 묵주기도를 모두 마치셨습니다. 새로운 순환을 이어서 시작해 보세요.</span>
+          <button type="button" id="btn-today-next-cycle" class="btn btn-primary btn-small ${phaseClass}">제${state.currentCycle + 1}차 54일 기도 이어서 시작하기</button>
         </div>
       `;
     }
@@ -572,8 +663,11 @@
       .map(
         (text, idx) => `
           <li class="decade-item">
-            <span class="decade-num">${idx + 1}단</span>
-            <span class="decade-text">${escapeHtml(text)}</span>
+            <img class="decade-thumb" src="${getMysteryImageUrl(info.mysteryKey, idx + 1)}" alt="${escapeHtml(info.mystery.name)} 제${idx + 1}단" loading="lazy" />
+            <div class="decade-content">
+              <span class="decade-num">${idx + 1}단</span>
+              <span class="decade-text">${escapeHtml(text)}</span>
+            </div>
           </li>
         `
       )
@@ -603,6 +697,7 @@
       ${statusBanner}
       <section class="card">
         <div class="badge-row">
+          <span class="badge badge-neutral">제${state.currentCycle}차 여정</span>
           <span class="badge ${phaseBadgeClass}">${info.phaseLabel}</span>
           <span class="badge badge-neutral">제${info.novenaInPhase}구일기도 · ${info.dayInNovena}일째</span>
           ${completed ? '<span class="badge badge-done">완료</span>' : ''}
@@ -645,6 +740,11 @@
         activeDay = null;
         render();
       });
+    }
+
+    const nextCycleBtn = document.getElementById('btn-today-next-cycle');
+    if (nextCycleBtn) {
+      nextCycleBtn.addEventListener('click', startNextCycle);
     }
 
     document.getElementById('btn-start-prayer').addEventListener('click', () => {
@@ -711,36 +811,65 @@
       })
       .join('');
 
-    // 구슬 카운터 HTML
+    // 입체 묵주알 줄 & 연속 터치 방지 HTML
     let beadsHtml = '';
     if (step.beads) {
       const total = step.beads;
       const doneCount = Math.max(0, Math.min(total, session.beadCount || 0));
-      const beadItems = [];
+      const doneBeads = [];
+      const todoBeads = [];
+
       for (let i = 1; i <= total; i++) {
-        const isDone = i <= doneCount;
-        const isCurrent = i === doneCount + 1;
-        beadItems.push(
-          `<button type="button" class="bead ${isDone ? `is-done ${phaseClass}` : ''} ${isCurrent ? 'is-current' : ''}" data-bead="${i}" aria-label="${i}번째 구슬">${i}</button>`
-        );
+        if (i <= doneCount) {
+          const slidClass = i === justSlidBeadNum ? 'just-slid' : '';
+          doneBeads.push(
+            `<button type="button" class="rosary-bead is-done ${phaseClass} ${slidClass}" data-bead="${i}" aria-label="${i}번째 구슬 완료">${i}</button>`
+          );
+        } else {
+          const isCurrent = i === doneCount + 1;
+          todoBeads.push(
+            `<button type="button" class="rosary-bead ${isCurrent ? 'is-current' : ''}" data-bead="${i}" aria-label="${i}번째 구슬">${i}</button>`
+          );
+        }
       }
 
-      const tapLabel =
+      const nowMs = Date.now();
+      const remainingCooldown = Math.max(0, beadCooldownUntil - nowMs);
+      const isCooling = remainingCooldown > 0;
+      const readyLabel =
         doneCount < total
-          ? `성모송 ${doneCount + 1}번째 구슬 (${doneCount} / ${total})`
+          ? `성모송 ${doneCount + 1}번째 구슬 넘기기 (${doneCount} / ${total})`
           : `모두 바쳤습니다 · 다음으로`;
 
       beadsHtml = `
         <div class="bead-section">
-          <div class="bead-count-label">진행 구슬 <strong>${doneCount} / ${total}</strong></div>
-          <div class="bead-track">${beadItems.join('')}</div>
-          <p class="field-help" style="margin:8px 0 14px;">한 번 바칠 때마다 아래 버튼을 누르세요.</p>
-          <button type="button" id="btn-bead-tap" class="btn btn-primary bead-tap-btn ${phaseClass}">
-            ${tapLabel}
+          <div class="bead-count-label">묵주알 <strong>${doneCount} / ${total}</strong></div>
+          <div class="rosary-strand" aria-label="묵주알 진행 상태">
+            <div class="rosary-group rosary-group-done">${doneBeads.join('')}</div>
+            <div class="rosary-gap" aria-hidden="true"></div>
+            <div class="rosary-group rosary-group-todo">${todoBeads.join('')}</div>
+          </div>
+          <p class="field-help" style="margin:4px 0 14px;">한 번 바칠 때마다 구슬이나 아래 버튼을 눌러 묵주알을 넘기세요.</p>
+          <button type="button" id="btn-bead-tap" class="btn btn-primary bead-tap-btn ${phaseClass} ${isCooling ? 'is-cooling' : ''}" style="--cooldown-ms:${remainingCooldown || BEAD_COOLDOWN_MS}ms;" data-ready-label="${escapeHtml(readyLabel)}">
+            <span class="cooldown-fill" aria-hidden="true"></span>
+            <span class="bead-tap-label">${isCooling ? '잠시 후 다음 구슬을 넘길 수 있습니다' : readyLabel}</span>
           </button>
+          ${
+            doneCount > 0
+              ? '<div class="bead-sub-actions"><button type="button" id="btn-bead-undo" class="btn btn-soft btn-small">한 알 되돌리기</button></div>'
+              : ''
+          }
         </div>
       `;
     }
+
+    const mysteryFigureHtml = step.decadeNum
+      ? `
+        <figure class="mystery-figure">
+          <img class="mystery-img" src="${getMysteryImageUrl(info.mysteryKey, step.decadeNum)}" alt="${escapeHtml(info.mystery.name)} 제${step.decadeNum}단" />
+        </figure>
+      `
+      : '';
 
     const secondPrayerHtml = step.secondBody
       ? `
@@ -797,6 +926,7 @@
 
       <article class="card prayer-card">
         <div class="prayer-meta">${escapeHtml(step.meta)}</div>
+        ${mysteryFigureHtml}
         ${
           step.decadeBanner
             ? `<div class="prayer-decade-banner ${phaseClass}">${escapeHtml(step.decadeBanner).replace(/\n/g, '<br />')}</div>`
@@ -858,37 +988,88 @@
       }
     };
 
+    const triggerBeadAdvance = () => {
+      if (!step.beads) return;
+      const nowMs = Date.now();
+      if (nowMs < beadCooldownUntil) {
+        showToast('실수 방지를 위해 잠시 후 눌러 주세요.');
+        return;
+      }
+
+      playBeadClickSound();
+      if (navigator.vibrate) {
+        try {
+          navigator.vibrate(18);
+        } catch {
+          // 무시
+        }
+      }
+
+      const current = state.prayerSession.beadCount || 0;
+      if (current + 1 < step.beads) {
+        justSlidBeadNum = current + 1;
+        state.prayerSession.beadCount = current + 1;
+        beadCooldownUntil = Date.now() + BEAD_COOLDOWN_MS;
+        saveState();
+        render();
+      } else {
+        // 마지막 구슬을 넘기면 자동으로 다음 단계로 이동
+        justSlidBeadNum = null;
+        beadCooldownUntil = 0;
+        state.prayerSession.beadCount = step.beads;
+        advanceStep();
+      }
+    };
+
     const beadTapBtn = document.getElementById('btn-bead-tap');
     if (beadTapBtn && step.beads) {
-      beadTapBtn.addEventListener('click', () => {
-        if (navigator.vibrate) {
-          try {
-            navigator.vibrate(12);
-          } catch {
-            // 무시
+      beadTapBtn.addEventListener('click', triggerBeadAdvance);
+
+      clearTimeout(beadCooldownTimer);
+      const rem = beadCooldownUntil - Date.now();
+      if (rem > 0) {
+        beadCooldownTimer = setTimeout(() => {
+          const btn = document.getElementById('btn-bead-tap');
+          if (btn) {
+            btn.classList.remove('is-cooling');
+            const lbl = btn.querySelector('.bead-tap-label');
+            if (lbl) lbl.textContent = btn.dataset.readyLabel || '';
           }
-        }
-        const current = state.prayerSession.beadCount || 0;
-        if (current + 1 < step.beads) {
-          state.prayerSession.beadCount = current + 1;
+        }, rem);
+      }
+    }
+
+    const beadUndoBtn = document.getElementById('btn-bead-undo');
+    if (beadUndoBtn) {
+      beadUndoBtn.addEventListener('click', () => {
+        const cur = state.prayerSession.beadCount || 0;
+        if (cur > 0) {
+          justSlidBeadNum = null;
+          beadCooldownUntil = 0;
+          state.prayerSession.beadCount = cur - 1;
           saveState();
           render();
-        } else {
-          // 마지막 구슬을 누르면 자동으로 다음 단계로 이동
-          state.prayerSession.beadCount = step.beads;
-          advanceStep();
         }
       });
     }
 
-    container.querySelectorAll('.bead').forEach((b) => {
+    container.querySelectorAll('.rosary-bead').forEach((b) => {
       b.addEventListener('click', () => {
         const n = Number(b.dataset.bead);
-        state.prayerSession.beadCount = n;
-        saveState();
-        render();
+        const cur = state.prayerSession.beadCount || 0;
+        if (n === cur + 1) {
+          triggerBeadAdvance();
+        } else {
+          justSlidBeadNum = null;
+          beadCooldownUntil = 0;
+          state.prayerSession.beadCount = n;
+          saveState();
+          render();
+        }
       });
     });
+
+    justSlidBeadNum = null;
 
     const prevBtn = document.getElementById('btn-step-prev');
     if (prevBtn) {
@@ -985,12 +1166,62 @@
       ? `완료 기록: ${formatKoreanDate(selInfo.completedDate)}`
       : '기도를 마친 뒤 완료로 기록됩니다.';
 
+    const completedCyclesList = state.completedCycles || [];
+    const lifetimeDays = completedCyclesList.length * 54 + counts.total;
+
+    const cycleHistoryHtml =
+      completedCyclesList.length > 0
+        ? `<ul class="cycle-history-list">${completedCyclesList
+            .map((c) => {
+              const startObj = parseYMD(c.startedAt);
+              const endObj = c.completedAt ? new Date(c.completedAt) : null;
+              const dateRange = `${startObj ? formatKoreanDate(startObj) : c.startedAt} ~ ${endObj && !Number.isNaN(endObj.getTime()) ? formatKoreanDate(endObj) : ''}`;
+              const intText = Array.isArray(c.intentions) && c.intentions.length > 0
+                ? `<div class="cycle-history-intentions">지향: ${escapeHtml(c.intentions.join(' · '))}</div>`
+                : '';
+              return `
+                <li class="cycle-history-item">
+                  <div class="cycle-history-top">
+                    <span class="cycle-history-title">제${c.cycleNumber}차 54일 묵주기도</span>
+                    <span class="badge badge-done">54일 완료</span>
+                  </div>
+                  <div class="cycle-history-dates">${escapeHtml(dateRange)}</div>
+                  ${intText}
+                </li>
+              `;
+            })
+            .join('')}</ul>`
+        : `<p class="card-subtitle" style="margin-bottom:0;">54일을 모두 마치면 이곳에 완료한 순환 여정이 차곡차곡 기록됩니다.</p>`;
+
     container.innerHTML = `
       <section class="card">
-        <h2 class="card-title">54일 진행 현황</h2>
+        <h2 class="card-title">누적 순환 기록</h2>
+        <div class="summary-grid" style="margin-bottom:0;">
+          <div class="summary-box">
+            <div class="summary-label">현재 여정</div>
+            <div class="summary-value">제${state.currentCycle}차</div>
+          </div>
+          <div class="summary-box">
+            <div class="summary-label">완료한 순환</div>
+            <div class="summary-value" style="color:var(--gold);">${completedCyclesList.length}회</div>
+          </div>
+          <div class="summary-box">
+            <div class="summary-label">누적 기도</div>
+            <div class="summary-value">${lifetimeDays}일</div>
+          </div>
+        </div>
+        ${
+          allDone
+            ? `<button type="button" id="btn-progress-next-cycle" class="btn btn-primary btn-full phase-thanks" style="margin-top:14px;">제${state.currentCycle + 1}차 54일 기도 이어서 시작하기</button>`
+            : ''
+        }
+      </section>
+
+      <section class="card">
+        <h2 class="card-title">제${state.currentCycle}차 · 54일 진행 현황</h2>
         <div class="summary-grid">
           <div class="summary-box">
-            <div class="summary-label">전체 완료</div>
+            <div class="summary-label">이번 순환</div>
             <div class="summary-value">${counts.total} / 54</div>
           </div>
           <div class="summary-box">
@@ -1038,7 +1269,17 @@
           </button>
         </div>
       </section>
+
+      <section class="card">
+        <h2 class="card-title">완료한 54일 여정 기록</h2>
+        ${cycleHistoryHtml}
+      </section>
     `;
+
+    const progressNextCycleBtn = document.getElementById('btn-progress-next-cycle');
+    if (progressNextCycleBtn) {
+      progressNextCycleBtn.addEventListener('click', startNextCycle);
+    }
 
     container.querySelectorAll('.day-cell').forEach((cell) => {
       cell.addEventListener('click', () => {
@@ -1131,6 +1372,17 @@
             <button type="button" class="segment-btn ${state.fontSize === 'large' ? 'is-active' : ''}" data-fontsize="large">크게</button>
             <button type="button" class="segment-btn ${state.fontSize === 'xlarge' ? 'is-active' : ''}" data-fontsize="xlarge">아주 크게</button>
           </div>
+        </div>
+
+        <div class="toggle-row" style="margin-top:8px;">
+          <div>
+            <div style="font-weight:700; font-size:0.94rem;">묵주알 소리</div>
+            <div class="field-help" style="margin-top:2px;">묵주알을 넘길 때 잔잔한 나무 구슬 소리를 들려줍니다.</div>
+          </div>
+          <label class="switch" aria-label="묵주알 소리">
+            <input id="set-bead-sound" type="checkbox" ${state.beadSound ? 'checked' : ''} />
+            <span class="slider"></span>
+          </label>
         </div>
       </section>
 
@@ -1270,6 +1522,16 @@
         render();
       });
     });
+
+    const beadSoundEl = document.getElementById('set-bead-sound');
+    if (beadSoundEl) {
+      beadSoundEl.addEventListener('change', () => {
+        state.beadSound = beadSoundEl.checked;
+        saveState();
+        if (state.beadSound) playBeadClickSound();
+        showToast(state.beadSound ? '묵주알 소리를 켰습니다.' : '묵주알 소리를 껐습니다.');
+      });
+    }
 
     const bindRemoveButtons = () => {
       container.querySelectorAll('.btn-remove-intention').forEach((btn) => {

@@ -292,29 +292,45 @@ select {
 
 .decade-item {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 12px;
-  padding: 12px 14px;
+  padding: 10px 12px;
   border-radius: var(--radius-sm);
   background: var(--bg);
   border: 1px solid var(--border);
 }
 
-.decade-num {
+.decade-thumb {
+  width: 68px;
+  height: 44px;
+  border-radius: 8px;
+  object-fit: cover;
   flex-shrink: 0;
-  font-size: 0.82rem;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+}
+
+.decade-content {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.decade-num {
+  align-self: flex-start;
+  font-size: 0.76rem;
   font-weight: 700;
-  padding: 2px 9px;
+  padding: 1px 8px;
   border-radius: 999px;
   background: var(--surface);
   border: 1px solid var(--border-strong);
   color: var(--text-muted);
-  margin-top: 2px;
 }
 
 .decade-text {
-  font-size: 0.96rem;
-  line-height: 1.55;
+  font-size: 0.94rem;
+  line-height: 1.5;
   color: var(--text);
 }
 
@@ -556,12 +572,29 @@ select {
   margin: 20px 0;
 }
 
-/* 묵주 구슬 카운터 */
+/* 신비 묵상 그림 */
+.mystery-figure {
+  margin: 0 0 18px;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  box-shadow: var(--shadow-sm);
+}
+
+.mystery-img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
+/* 입체 묵주알 줄 & 넘기기 애니메이션 */
 .bead-section {
-  background: var(--bg);
+  background: linear-gradient(180deg, #FBF9F5 0%, #F4EFE6 100%);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  padding: 18px 14px;
+  padding: 18px 14px 16px;
   margin-bottom: 18px;
   text-align: center;
 }
@@ -575,56 +608,221 @@ select {
 
 .bead-count-label strong {
   color: var(--text);
-  font-size: 1.15rem;
+  font-size: 1.18rem;
 }
 
-.bead-track {
+.rosary-strand {
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-  margin-bottom: 6px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 58px;
+  padding: 10px 8px;
+  margin: 0 0 10px;
+  overflow: hidden;
 }
 
-.bead {
-  width: 34px;
-  height: 34px;
+.rosary-strand::before {
+  content: "";
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: 50%;
+  height: 3px;
+  transform: translateY(-50%);
+  background: linear-gradient(90deg, #CBB99B 0%, #B39B74 50%, #CBB99B 100%);
+  border-radius: 999px;
+  z-index: 0;
+}
+
+.rosary-group {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+}
+
+.rosary-group-done {
+  justify-content: flex-start;
+}
+
+.rosary-group-todo {
+  justify-content: flex-end;
+}
+
+.rosary-gap {
+  flex: 1;
+  min-width: 18px;
+}
+
+.rosary-bead {
+  position: relative;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
-  border: 2px solid var(--border-strong);
-  background: var(--surface);
+  border: none;
+  padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.78rem;
+  font-size: 0.72rem;
   font-weight: 700;
-  color: var(--text-subtle);
   cursor: pointer;
-  transition: all 0.16s ease;
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease, opacity 0.2s ease;
+  /* 기본 남은 묵주알 (따뜻한 상아/나무 질감) */
+  background: radial-gradient(circle at 32% 28%, #FFFFFF 0%, #EFE6D5 42%, #CBBBA0 100%);
+  color: #6B5E4E;
+  box-shadow: 0 3px 6px rgba(42, 38, 34, 0.16), inset 0 -2px 4px rgba(120, 96, 66, 0.22);
 }
 
-.bead.is-done {
-  background: var(--petition);
-  border-color: var(--petition);
-  color: #FFFFFF;
+@media (min-width: 480px) {
+  .rosary-bead {
+    width: 34px;
+    height: 34px;
+    font-size: 0.78rem;
+  }
+  .rosary-group {
+    gap: 6px;
+  }
 }
 
-.bead.is-done.phase-thanks {
-  background: var(--thanks);
-  border-color: var(--thanks);
+.rosary-bead.is-done {
+  background: radial-gradient(circle at 32% 28%, #8CA7BC 0%, #496378 48%, #2E4252 100%);
+  color: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 3px 6px rgba(46, 66, 82, 0.26), inset 0 -2px 4px rgba(20, 32, 42, 0.35);
 }
 
-.bead.is-current {
-  border-color: var(--gold);
-  box-shadow: 0 0 0 4px rgba(176, 142, 82, 0.22);
-  color: var(--text);
-  transform: scale(1.08);
+.rosary-bead.is-done.phase-thanks {
+  background: radial-gradient(circle at 32% 28%, #9BB392 0%, #5C7254 48%, #3E4F38 100%);
+  box-shadow: 0 3px 6px rgba(62, 79, 56, 0.26), inset 0 -2px 4px rgba(28, 38, 25, 0.35);
 }
 
+.rosary-bead.is-current {
+  width: 34px;
+  height: 34px;
+  background: radial-gradient(circle at 32% 28%, #FFF7E2 0%, #DFC086 48%, #A88342 100%);
+  color: #3E2E14;
+  box-shadow: 0 0 0 4px rgba(176, 142, 82, 0.28), 0 4px 10px rgba(120, 90, 36, 0.3);
+  transform: scale(1.06);
+}
+
+@media (min-width: 480px) {
+  .rosary-bead.is-current {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+@keyframes bead-glide-left {
+  0% {
+    transform: translateX(34px) scale(1.14);
+    opacity: 0.88;
+  }
+  65% {
+    transform: translateX(-3px) scale(0.98);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(0) scale(1);
+    opacity: 1;
+  }
+}
+
+.rosary-bead.just-slid {
+  animation: bead-glide-left 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 연속 터치 방지(쿨다운) 버튼 */
 .bead-tap-btn {
+  position: relative;
+  overflow: hidden;
   width: 100%;
   min-height: 62px;
-  font-size: 1.08rem;
+  font-size: 1.06rem;
   border-radius: var(--radius-md);
+}
+
+.bead-tap-btn .cooldown-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0%;
+  background: rgba(255, 255, 255, 0.24);
+  pointer-events: none;
+}
+
+.bead-tap-btn.is-cooling {
+  opacity: 0.78;
+}
+
+.bead-tap-btn.is-cooling .cooldown-fill {
+  animation: cooldown-sweep var(--cooldown-ms, 1800ms) linear forwards;
+}
+
+@keyframes cooldown-sweep {
+  from {
+    width: 0%;
+  }
+  to {
+    width: 100%;
+  }
+}
+
+.bead-tap-label {
+  position: relative;
+  z-index: 1;
+}
+
+.bead-sub-actions {
+  display: flex;
+  justify-content: center;
+  margin-top: 10px;
+}
+
+/* 순환 기록 카드 */
+.cycle-history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cycle-history-item {
+  padding: 13px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.cycle-history-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.cycle-history-title {
+  font-weight: 800;
+  font-size: 0.95rem;
+  color: var(--text);
+}
+
+.cycle-history-dates {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.cycle-history-intentions {
+  margin-top: 6px;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  line-height: 1.5;
 }
 
 .prayer-controls {
