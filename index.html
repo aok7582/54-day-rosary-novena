@@ -14,8 +14,18 @@
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <div class="cathedral-backdrop" aria-hidden="true">
-    <div class="cathedral-light-rays"></div>
+  <div id="cathedral-backdrop" class="cathedral-backdrop" aria-hidden="true">
+    <div id="cathedral-scene" class="cathedral-scene"></div>
+    <canvas id="cathedral-canvas" class="cathedral-canvas"></canvas>
+    <div class="cathedral-vignette"></div>
+  </div>
+  <div id="immersive-bar" class="immersive-bar" hidden>
+    <div class="immersive-title">파리 노트르담 대성당</div>
+    <div class="immersive-actions">
+      <button type="button" id="btn-switch-scene" class="ambience-pill">시점 전환</button>
+      <button type="button" id="btn-imm-ambience" class="ambience-pill">성당 울림 켜기</button>
+      <button type="button" id="btn-exit-immersive" class="ambience-pill is-playing">기도로 돌아가기</button>
+    </div>
   </div>
   <div id="app" class="app-shell">
     <header class="app-header">

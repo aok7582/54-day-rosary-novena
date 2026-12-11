@@ -21,19 +21,8 @@
   let ambienceNodes = null;
   let ambiencePlaying = false;
 
-  const SVG_MYSTERIES = new Set([
-    'joyful-4',
-    'joyful-5',
-    'sorrowful-5',
-    'glorious-5',
-    'luminous-4',
-    'luminous-5'
-  ]);
-
   function getMysteryImageUrl(mysteryKey, decadeNum) {
-    const key = `${mysteryKey}-${decadeNum}`;
-    const ext = SVG_MYSTERIES.has(key) ? 'svg' : 'jpg';
-    return `./images/${key}.${ext}`;
+    return `./images/${mysteryKey}-${decadeNum}.jpg`;
   }
 
   function defaultState() {
@@ -238,6 +227,176 @@
     }
   }
 
+  let cathedralSceneMode = 'nave'; // 'nave' | 'chapel'
+  let isImmersiveMode = false;
+
+  function applyCathedralScene() {
+    const sceneEl = document.getElementById('cathedral-scene');
+    if (!sceneEl) return;
+    sceneEl.classList.toggle('scene-chapel', cathedralSceneMode === 'chapel');
+  }
+
+  function setImmersiveMode(enabled) {
+    isImmersiveMode = enabled;
+    document.body.classList.toggle('is-immersive', enabled);
+    const bar = document.getElementById('immersive-bar');
+    if (bar) bar.hidden = !enabled;
+    syncImmersiveButtons();
+  }
+
+  function syncImmersiveButtons() {
+    const immAmb = document.getElementById('btn-imm-ambience');
+    if (immAmb) {
+      immAmb.textContent = ambiencePlaying ? '성당 울림 켜짐 · 끄기' : '성당 울림 켜기';
+      immAmb.classList.toggle('is-playing', ambiencePlaying);
+    }
+    const switchBtn = document.getElementById('btn-switch-scene');
+    if (switchBtn) {
+      switchBtn.textContent = cathedralSceneMode === 'nave' ? '장미창 소성당 보기' : '중앙 본당 보기';
+    }
+  }
+
+  function toggleCathedralScene() {
+    cathedralSceneMode = cathedralSceneMode === 'nave' ? 'chapel' : 'nave';
+    applyCathedralScene();
+    syncImmersiveButtons();
+    showToast(cathedralSceneMode === 'nave' ? '중앙 본당 시점으로 전환했습니다.' : '장미창 소성당 시점으로 전환했습니다.');
+  }
+
+  // 3D 시차(Parallax) + 성당 빛줄기 및 부유 미세 빛입자(Canvas)
+  function initCathedralAtmosphere() {
+    const sceneEl = document.getElementById('cathedral-scene');
+    const canvas = document.getElementById('cathedral-canvas');
+    if (!sceneEl || !canvas) return;
+
+    const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const ctx = canvas.getContext('2d');
+
+    let targetX = 0;
+    let targetY = 0;
+    let curX = 0;
+    let curY = 0;
+
+    if (!reduceMotion) {
+      window.addEventListener(
+        'mousemove',
+        (e) => {
+          const nx = (e.clientX / window.innerWidth - 0.5) * 2;
+          const ny = (e.clientY / window.innerHeight - 0.5) * 2;
+          targetX = -nx * 18;
+          targetY = -ny * 12;
+        },
+        { passive: true }
+      );
+
+      window.addEventListener(
+        'deviceorientation',
+        (e) => {
+          if (typeof e.gamma === 'number' && typeof e.beta === 'number') {
+            const gx = Math.max(-25, Math.min(25, e.gamma)) / 25;
+            const gy = Math.max(-25, Math.min(25, e.beta - 45)) / 25;
+            targetX = -gx * 16;
+            targetY = -gy * 12;
+          }
+        },
+        { passive: true }
+      );
+    }
+
+    const resize = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(window.innerWidth * dpr);
+      canvas.height = Math.floor(window.innerHeight * dpr);
+      canvas.style.width = `${window.innerWidth}px`;
+      canvas.style.height = `${window.innerHeight}px`;
+      if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    resize();
+    window.addEventListener('resize', resize, { passive: true });
+
+    // 성당 빛 속을 천천히 떠다니는 금빛 먼지·향 입자
+    const motes = Array.from({ length: 46 }, (_, i) => ({
+      x: Math.random() * window.innerWidth,
+      y: Math.random() * window.innerHeight,
+      r: 0.9 + Math.random() * 2.1,
+      depth: 0.35 + (i % 5) * 0.16,
+      vx: (Math.random() - 0.5) * 0.14,
+      vy: -(0.08 + Math.random() * 0.22),
+      phase: Math.random() * Math.PI * 2,
+      warm: i % 4 !== 0
+    }));
+
+    const drawFrame = (ts) => {
+      if (!document.hidden) {
+        // 부드러운 3D 시차 보간
+        const scrollShift = Math.min(24, (window.scrollY || 0) * 0.035);
+        curX += (targetX - curX) * 0.045;
+        curY += (targetY - scrollShift - curY) * 0.045;
+        sceneEl.style.setProperty('--px', `${curX.toFixed(2)}px`);
+        sceneEl.style.setProperty('--py', `${curY.toFixed(2)}px`);
+
+        if (ctx) {
+          const w = window.innerWidth;
+          const h = window.innerHeight;
+          ctx.clearRect(0, 0, w, h);
+
+          const t = ts * 0.00035;
+          // 1. 스테인드글라스에서 사선으로 쏟아지는 성당 빛줄기
+          const beams = [
+            { x: w * 0.22 + Math.sin(t) * 24, width: w * 0.22, color: 'rgba(255, 226, 158, 0.11)' },
+            { x: w * 0.52 + Math.cos(t * 0.8) * 28, width: w * 0.28, color: 'rgba(255, 236, 184, 0.13)' },
+            { x: w * 0.78 + Math.sin(t * 1.1 + 1) * 20, width: w * 0.2, color: 'rgba(130, 174, 224, 0.075)' }
+          ];
+
+          beams.forEach((b) => {
+            ctx.save();
+            const grad = ctx.createLinearGradient(b.x, 0, b.x - w * 0.18, h * 0.92);
+            grad.addColorStop(0, b.color);
+            grad.addColorStop(0.65, b.color.replace(/0\.\d+\)/, '0.04)'));
+            grad.addColorStop(1, 'rgba(255, 235, 190, 0)');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.moveTo(b.x - b.width * 0.35, 0);
+            ctx.lineTo(b.x + b.width * 0.35, 0);
+            ctx.lineTo(b.x - w * 0.18 + b.width * 0.85, h);
+            ctx.lineTo(b.x - w * 0.18 - b.width * 0.65, h);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+          });
+
+          // 2. 빛줄기 속에 은은히 떠다니는 금빛 미세 입자
+          if (!reduceMotion) {
+            motes.forEach((m) => {
+              m.x += m.vx + Math.sin(t * 2 + m.phase) * 0.12;
+              m.y += m.vy;
+              if (m.y < -12) {
+                m.y = h + 12;
+                m.x = Math.random() * w;
+              }
+              if (m.x < -12) m.x = w + 12;
+              if (m.x > w + 12) m.x = -12;
+
+              const shimmer = 0.32 + 0.55 * (0.5 + 0.5 * Math.sin(t * 4.5 + m.phase));
+              const px = m.x + curX * m.depth * 0.6;
+              const py = m.y + curY * m.depth * 0.6;
+
+              ctx.beginPath();
+              ctx.arc(px, py, m.r, 0, Math.PI * 2);
+              ctx.fillStyle = m.warm
+                ? `rgba(255, 235, 178, ${(shimmer * 0.72).toFixed(3)})`
+                : `rgba(218, 234, 255, ${(shimmer * 0.52).toFixed(3)})`;
+              ctx.fill();
+            });
+          }
+        }
+      }
+      requestAnimationFrame(drawFrame);
+    };
+
+    requestAnimationFrame(drawFrame);
+  }
+
   function renderSanctuaryBanner(compact = false) {
     const candles = Array.from({ length: 5 }, () => `
       <span class="votive-candle" aria-hidden="true">
@@ -248,13 +407,16 @@
 
     return `
       <section class="sanctuary-banner ${compact ? 'is-compact' : ''}">
-        <img class="sanctuary-banner-img" src="./images/notre-dame-rose-arch.jpg" alt="노트르담 대성당 장미창과 석조 아치" />
+        <img class="sanctuary-banner-img" src="./images/notre-dame-rose-arch.jpg" alt="파리 노트르담 대성당 장미창과 봉헌 촛불" />
         <div class="sanctuary-banner-overlay">
           <div>
-            <div class="sanctuary-caption">노트르담 성당의 고요한 빛 안에서</div>
-            <div class="sanctuary-subcaption">
-              <button type="button" id="btn-toggle-ambience" class="ambience-pill ${ambiencePlaying ? 'is-playing' : ''}" style="margin-top:7px;">
-                ${ambiencePlaying ? '성당 울림 켜짐 · 끄기' : '성당 울림 켜기'}
+            <div class="sanctuary-caption">파리 노트르담 대성당 안에서</div>
+            <div class="sanctuary-controls">
+              <button type="button" id="btn-toggle-ambience" class="ambience-pill ${ambiencePlaying ? 'is-playing' : ''}">
+                ${ambiencePlaying ? '성당 울림 켜짐' : '성당 울림 켜기'}
+              </button>
+              <button type="button" id="btn-enter-immersive" class="ambience-pill">
+                성당 바라보기
               </button>
             </div>
           </div>
@@ -907,6 +1069,11 @@
       ambBtn.addEventListener('click', toggleCathedralAmbience);
     }
 
+    const immBtn = document.getElementById('btn-enter-immersive');
+    if (immBtn) {
+      immBtn.addEventListener('click', () => setImmersiveMode(true));
+    }
+
     document.getElementById('btn-start-prayer').addEventListener('click', () => {
       playCathedralBell();
       activeDay = viewingDay;
@@ -1112,6 +1279,11 @@
     const prayAmbBtn = document.getElementById('btn-toggle-ambience');
     if (prayAmbBtn) {
       prayAmbBtn.addEventListener('click', toggleCathedralAmbience);
+    }
+
+    const prayImmBtn = document.getElementById('btn-enter-immersive');
+    if (prayImmBtn) {
+      prayImmBtn.addEventListener('click', () => setImmersiveMode(true));
     }
 
     const backBtn = document.getElementById('btn-pray-back-today');
@@ -2023,6 +2195,21 @@
   // 초기화
   async function init() {
     applyFontSize();
+    initCathedralAtmosphere();
+
+    const exitImmBtn = document.getElementById('btn-exit-immersive');
+    if (exitImmBtn) exitImmBtn.addEventListener('click', () => setImmersiveMode(false));
+
+    const switchSceneBtn = document.getElementById('btn-switch-scene');
+    if (switchSceneBtn) switchSceneBtn.addEventListener('click', toggleCathedralScene);
+
+    const immAmbBtn = document.getElementById('btn-imm-ambience');
+    if (immAmbBtn) {
+      immAmbBtn.addEventListener('click', () => {
+        toggleCathedralAmbience();
+        syncImmersiveButtons();
+      });
+    }
 
     // 하단 내비게이션 이벤트
     document.querySelectorAll('.nav-btn').forEach((btn) => {
