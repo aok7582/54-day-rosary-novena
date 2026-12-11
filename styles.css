@@ -1,28 +1,40 @@
+/* 파리 노트르담 대성당 복원 내부 양식
+   - 밝고 따스한 루테티아 석회암(Pierre de Lutèce) 빛깔
+   - 스테인드글라스 장미창의 깊은 코발트 블루와 에메랄드 그린
+   - 복원된 제대 청동·금빛(Or & Bronze) 선 장식 */
 :root {
-  --bg: #FAF8F4;
-  --surface: #FFFFFF;
-  --surface-soft: #F4EFE6;
-  --border: #E6DFD3;
-  --border-strong: #D5CBB9;
-  --text: #2A2622;
-  --text-muted: #6C655C;
-  --text-subtle: #8F877D;
+  --bg: #F5EFE4;
+  --bg-deep: #EDE4D4;
+  --surface: #FCF9F3;
+  --surface-soft: #F2EADB;
+  --border: #DFD4C1;
+  --border-strong: #C9B99F;
+  --text: #25201B;
+  --text-muted: #5F564B;
+  --text-subtle: #877C6E;
 
-  /* 청원기도 (Days 1-27): 차분한 청회색 */
-  --petition: #496378;
-  --petition-dark: #384E60;
-  --petition-soft: #EDF2F6;
-  --petition-border: #CBD8E2;
+  /* 청원기도 (1~27일): 노트르담 스테인드글라스 코발트 블루 */
+  --petition: #1F3E63;
+  --petition-dark: #152D4A;
+  --petition-soft: #E9EFF6;
+  --petition-border: #C2D1E3;
 
-  /* 감사기도 (Days 28-54): 온화한 세이지 그린 */
-  --thanks: #5C7254;
-  --thanks-dark: #495C42;
-  --thanks-soft: #EFF4EC;
-  --thanks-border: #CCD9C6;
+  /* 감사기도 (28~54일): 대성당 스테인드글라스 에메랄드 세이지 */
+  --thanks: #2E5443;
+  --thanks-dark: #203D30;
+  --thanks-soft: #E9F1EC;
+  --thanks-border: #C0D4C9;
 
-  /* 금빛 포인트 */
-  --gold: #B08E52;
-  --gold-soft: #F8F3E8;
+  /* 제대 청동·금빛 & 장미창 루비 힌트 */
+  --gold: #B68E45;
+  --gold-deep: #8A6727;
+  --gold-soft: #F8F1E1;
+  --gold-line: rgba(182, 142, 69, 0.28);
+  --rose-tint: rgba(154, 68, 84, 0.06);
+
+  /* 글꼴 */
+  --font-sans: "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", "Malgun Gothic", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-serif: "AppleMyungjo", "Nanum Myeongjo", "Noto Serif KR", "Batang", Georgia, serif;
 
   /* 기본 글자 크기 (설정에서 변경 가능) */
   --font-base: 18px;
@@ -31,8 +43,8 @@
   --radius-sm: 10px;
   --radius-md: 16px;
   --radius-lg: 22px;
-  --shadow-sm: 0 2px 10px rgba(42, 38, 34, 0.04);
-  --shadow-md: 0 6px 24px rgba(42, 38, 34, 0.06);
+  --shadow-sm: 0 3px 14px rgba(42, 34, 24, 0.055);
+  --shadow-md: 0 8px 28px rgba(42, 34, 24, 0.085);
 }
 
 html[data-font-size="large"] {
@@ -57,8 +69,15 @@ body {
   margin: 0;
   padding: 0;
   background-color: var(--bg);
+  /* 대성당 석회암 위로 은은하게 스며드는 장미창 빛 */
+  background-image:
+    radial-gradient(ellipse 85% 42% at 18% -4%, rgba(31, 62, 99, 0.09) 0%, transparent 65%),
+    radial-gradient(ellipse 75% 38% at 84% -2%, rgba(182, 142, 69, 0.13) 0%, transparent 65%),
+    radial-gradient(ellipse 55% 28% at 50% 0%, var(--rose-tint) 0%, transparent 60%),
+    linear-gradient(180deg, #F7F1E7 0%, #F3ECE0 52%, #EFE6D7 100%);
+  background-attachment: fixed;
   color: var(--text);
-  font-family: "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", "Malgun Gothic", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--font-sans);
   font-size: var(--font-base);
   line-height: 1.65;
   word-break: keep-all;
@@ -82,37 +101,49 @@ select {
   flex-direction: column;
 }
 
-/* 상단 바 */
+/* 상단 바 (노트르담 장미창 문양 + 석회암 아치 라인) */
 .app-header {
   position: sticky;
   top: 0;
   z-index: 20;
-  background: rgba(250, 248, 244, 0.92);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: rgba(247, 241, 231, 0.9);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--border);
+  box-shadow: 0 1px 0 rgba(182, 142, 69, 0.22);
   padding-top: env(safe-area-inset-top);
 }
 
 .header-inner {
   max-width: 680px;
   margin: 0 auto;
-  padding: 14px 20px;
+  padding: 13px 20px;
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
 
 .app-brand {
-  font-size: 1.05rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-family: var(--font-serif);
+  font-size: 1.12rem;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: 0.01em;
   color: var(--text);
 }
 
+.rose-emblem {
+  width: 26px;
+  height: 26px;
+  color: var(--gold-deep);
+  flex-shrink: 0;
+}
+
 .header-date {
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   color: var(--text-muted);
 }
 
@@ -122,7 +153,7 @@ select {
   width: 100%;
   max-width: 680px;
   margin: 0 auto;
-  padding: 20px 18px calc(92px + env(safe-area-inset-bottom));
+  padding: 20px 18px calc(94px + env(safe-area-inset-bottom));
 }
 
 /* 하단 내비게이션 */
@@ -132,10 +163,11 @@ select {
   right: 0;
   bottom: 0;
   z-index: 30;
-  background: rgba(255, 255, 255, 0.96);
+  background: rgba(252, 249, 243, 0.95);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border-top: 1px solid var(--border);
+  box-shadow: 0 -2px 16px rgba(42, 34, 24, 0.05);
   padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -147,8 +179,8 @@ select {
   .bottom-nav {
     border-left: 1px solid var(--border);
     border-right: 1px solid var(--border);
-    border-top-left-radius: 18px;
-    border-top-right-radius: 18px;
+    border-top-left-radius: 20px;
+    border-top-right-radius: 20px;
   }
 }
 
@@ -187,13 +219,14 @@ select {
   height: 24px;
 }
 
-/* 카드 & 섹션 */
+/* 카드 & 섹션 (석회암 성소 패널 + 은은한 금빛 이중선) */
 .card {
+  position: relative;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  padding: 22px 20px;
-  box-shadow: var(--shadow-sm);
+  padding: 23px 20px;
+  box-shadow: var(--shadow-sm), inset 0 0 0 1px rgba(182, 142, 69, 0.15);
   margin-bottom: 16px;
 }
 
@@ -205,9 +238,11 @@ select {
 
 .card-title {
   margin: 0 0 12px;
-  font-size: 1.05rem;
+  font-family: var(--font-serif);
+  font-size: 1.08rem;
   font-weight: 700;
   color: var(--text);
+  letter-spacing: -0.01em;
 }
 
 .card-subtitle {
@@ -228,9 +263,9 @@ select {
 .badge {
   display: inline-flex;
   align-items: center;
-  padding: 5px 12px;
+  padding: 4px 12px;
   border-radius: 999px;
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 700;
   letter-spacing: -0.01em;
 }
@@ -255,27 +290,30 @@ select {
 
 .badge-done {
   background: var(--gold-soft);
-  color: #7A5E29;
-  border: 1px solid #E5D4B3;
+  color: var(--gold-deep);
+  border: 1px solid #E1CCA0;
 }
 
 /* 오늘 히어로 */
 .day-hero {
   margin: 4px 0 6px;
-  font-size: 1.85rem;
-  font-weight: 800;
-  letter-spacing: -0.03em;
+  font-family: var(--font-serif);
+  font-size: 1.95rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   line-height: 1.25;
+  color: var(--text);
 }
 
 .day-hero-sub {
   margin: 0 0 16px;
-  font-size: 0.92rem;
+  font-size: 0.9rem;
   color: var(--text-muted);
 }
 
 .mystery-heading {
   margin: 0 0 14px;
+  font-family: var(--font-serif);
   font-size: 1.25rem;
   font-weight: 700;
   color: var(--text);
@@ -306,7 +344,7 @@ select {
   border-radius: 8px;
   object-fit: cover;
   flex-shrink: 0;
-  border: 1px solid var(--border);
+  border: 1px solid rgba(182, 142, 69, 0.35);
   background: var(--surface-soft);
 }
 
@@ -319,13 +357,13 @@ select {
 
 .decade-num {
   align-self: flex-start;
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   font-weight: 700;
   padding: 1px 8px;
   border-radius: 999px;
   background: var(--surface);
   border: 1px solid var(--border-strong);
-  color: var(--text-muted);
+  color: var(--gold-deep);
 }
 
 .decade-text {
@@ -345,7 +383,7 @@ select {
 }
 
 .intention-item {
-  padding: 10px 14px;
+  padding: 11px 14px;
   border-radius: var(--radius-sm);
   background: var(--bg);
   border-left: 3px solid var(--gold);
@@ -379,7 +417,7 @@ select {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  transition: transform 0.08s ease, background-color 0.16s ease, border-color 0.16s ease, opacity 0.16s ease;
+  transition: transform 0.08s ease, background-color 0.16s ease, border-color 0.16s ease, opacity 0.16s ease, box-shadow 0.16s ease;
   text-decoration: none;
 }
 
@@ -398,20 +436,22 @@ select {
 }
 
 .btn-primary {
-  background: var(--petition);
-  color: #FFFFFF;
+  background: linear-gradient(180deg, #274C78 0%, var(--petition) 100%);
+  color: #FCF9F3;
+  box-shadow: 0 3px 10px rgba(31, 62, 99, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
 .btn-primary:hover {
-  background: var(--petition-dark);
+  background: linear-gradient(180deg, #204066 0%, var(--petition-dark) 100%);
 }
 
 .btn-primary.phase-thanks {
-  background: var(--thanks);
+  background: linear-gradient(180deg, #376551 0%, var(--thanks) 100%);
+  box-shadow: 0 3px 10px rgba(46, 84, 67, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
 .btn-primary.phase-thanks:hover {
-  background: var(--thanks-dark);
+  background: linear-gradient(180deg, #2B5040 0%, var(--thanks-dark) 100%);
 }
 
 .btn-secondary {
@@ -431,13 +471,13 @@ select {
 }
 
 .btn-soft:hover {
-  background: #ECE4D7;
+  background: #E8DEC9;
 }
 
 .btn-done {
   background: var(--gold-soft);
-  color: #6B5121;
-  border-color: #DECAA3;
+  color: var(--gold-deep);
+  border-color: #DEC79A;
 }
 
 .btn-small {
@@ -449,8 +489,8 @@ select {
 
 .btn-danger-soft {
   background: #FAF0EE;
-  color: #8C3D35;
-  border-color: #E8CBC7;
+  color: #84362E;
+  border-color: #E5C5BF;
 }
 
 /* 안내 배너 */
@@ -459,13 +499,13 @@ select {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 16px;
+  padding: 13px 16px;
   border-radius: var(--radius-md);
   background: var(--gold-soft);
-  border: 1px solid #E5D4B3;
+  border: 1px solid #DFCA9F;
   margin-bottom: 14px;
   font-size: 0.88rem;
-  color: #5E4820;
+  color: #5C441B;
 }
 
 /* 기도 안내 화면 */
@@ -497,7 +537,7 @@ select {
 
 .step-pill.is-current {
   background: var(--petition);
-  color: #FFFFFF;
+  color: #FCF9F3;
   border-color: var(--petition);
 }
 
@@ -511,45 +551,73 @@ select {
   color: var(--text);
 }
 
+/* 고딕 첨두 아치(Arc Brisé)를 연상시키는 성소 기도 카드 */
 .prayer-card {
-  padding: 26px 22px;
+  padding: 28px 22px 24px;
+  border-top: 3px solid var(--gold);
+  border-top-left-radius: 26px;
+  border-top-right-radius: 26px;
+  box-shadow: var(--shadow-md), inset 0 0 0 1px rgba(182, 142, 69, 0.22);
 }
 
 .prayer-meta {
-  font-size: 0.86rem;
+  font-size: 0.84rem;
   font-weight: 700;
-  color: var(--text-muted);
-  margin-bottom: 6px;
+  color: var(--gold-deep);
+  letter-spacing: 0.01em;
+  margin-bottom: 10px;
+}
+
+/* 신비 묵상 그림 (금빛 액자 테두리) */
+.mystery-figure {
+  margin: 0 0 18px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid rgba(182, 142, 69, 0.42);
+  background: var(--surface-soft);
+  box-shadow: 0 4px 16px rgba(42, 34, 24, 0.08);
+}
+
+.mystery-img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
 }
 
 .prayer-decade-banner {
-  padding: 12px 14px;
+  padding: 13px 15px;
   border-radius: var(--radius-sm);
   background: var(--petition-soft);
   border: 1px solid var(--petition-border);
+  border-left: 3.5px solid var(--petition);
   color: var(--petition-dark);
   font-size: 0.94rem;
   font-weight: 600;
   margin-bottom: 18px;
-  line-height: 1.5;
+  line-height: 1.55;
 }
 
 .prayer-decade-banner.phase-thanks {
   background: var(--thanks-soft);
   border-color: var(--thanks-border);
+  border-left-color: var(--thanks);
   color: var(--thanks-dark);
 }
 
 .prayer-title {
   margin: 0 0 16px;
-  font-size: 1.32rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
+  font-family: var(--font-serif);
+  font-size: 1.38rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text);
 }
 
 .prayer-body {
+  font-family: var(--font-serif);
   font-size: var(--font-prayer);
-  line-height: 1.88;
+  line-height: 1.95;
   color: var(--text);
   white-space: pre-line;
   margin: 0 0 20px;
@@ -572,31 +640,15 @@ select {
   margin: 20px 0;
 }
 
-/* 신비 묵상 그림 */
-.mystery-figure {
-  margin: 0 0 18px;
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  border: 1px solid var(--border);
-  background: var(--surface-soft);
-  box-shadow: var(--shadow-sm);
-}
-
-.mystery-img {
-  display: block;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  object-fit: cover;
-}
-
-/* 입체 묵주알 줄 & 넘기기 애니메이션 */
+/* 입체 묵주알 줄 & 넘기기 애니메이션 (청동 줄 + 스테인드글라스 구슬) */
 .bead-section {
-  background: linear-gradient(180deg, #FBF9F5 0%, #F4EFE6 100%);
-  border: 1px solid var(--border);
+  background: linear-gradient(180deg, #FBF7EE 0%, #F1E8D8 100%);
+  border: 1px solid rgba(182, 142, 69, 0.35);
   border-radius: var(--radius-md);
   padding: 18px 14px 16px;
   margin-bottom: 18px;
   text-align: center;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
 }
 
 .bead-count-label {
@@ -607,8 +659,9 @@ select {
 }
 
 .bead-count-label strong {
+  font-family: var(--font-serif);
   color: var(--text);
-  font-size: 1.18rem;
+  font-size: 1.22rem;
 }
 
 .rosary-strand {
@@ -630,7 +683,7 @@ select {
   top: 50%;
   height: 3px;
   transform: translateY(-50%);
-  background: linear-gradient(90deg, #CBB99B 0%, #B39B74 50%, #CBB99B 100%);
+  background: linear-gradient(90deg, #C7A668 0%, #9E7B3B 50%, #C7A668 100%);
   border-radius: 999px;
   z-index: 0;
 }
@@ -671,10 +724,10 @@ select {
   font-weight: 700;
   cursor: pointer;
   transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease, opacity 0.2s ease;
-  /* 기본 남은 묵주알 (따뜻한 상아/나무 질감) */
-  background: radial-gradient(circle at 32% 28%, #FFFFFF 0%, #EFE6D5 42%, #CBBBA0 100%);
-  color: #6B5E4E;
-  box-shadow: 0 3px 6px rgba(42, 38, 34, 0.16), inset 0 -2px 4px rgba(120, 96, 66, 0.22);
+  /* 남은 묵주알: 루테티아 석회암·상아빛 진주 */
+  background: radial-gradient(circle at 32% 28%, #FFFFFF 0%, #F2E8D5 45%, #C9B799 100%);
+  color: #695B48;
+  box-shadow: 0 3px 6px rgba(42, 34, 24, 0.18), inset 0 -2px 4px rgba(120, 96, 60, 0.24);
 }
 
 @media (min-width: 480px) {
@@ -688,23 +741,25 @@ select {
   }
 }
 
+/* 완료된 묵주알: 노트르담 코발트 / 에메랄드 유리 구슬 */
 .rosary-bead.is-done {
-  background: radial-gradient(circle at 32% 28%, #8CA7BC 0%, #496378 48%, #2E4252 100%);
-  color: rgba(255, 255, 255, 0.92);
-  box-shadow: 0 3px 6px rgba(46, 66, 82, 0.26), inset 0 -2px 4px rgba(20, 32, 42, 0.35);
+  background: radial-gradient(circle at 32% 28%, #6D93BD 0%, #1F3E63 50%, #11253D 100%);
+  color: rgba(252, 249, 243, 0.94);
+  box-shadow: 0 3px 7px rgba(21, 45, 74, 0.34), inset 0 -2px 4px rgba(10, 20, 35, 0.4);
 }
 
 .rosary-bead.is-done.phase-thanks {
-  background: radial-gradient(circle at 32% 28%, #9BB392 0%, #5C7254 48%, #3E4F38 100%);
-  box-shadow: 0 3px 6px rgba(62, 79, 56, 0.26), inset 0 -2px 4px rgba(28, 38, 25, 0.35);
+  background: radial-gradient(circle at 32% 28%, #77A48E 0%, #2E5443 50%, #193126 100%);
+  box-shadow: 0 3px 7px rgba(32, 61, 48, 0.34), inset 0 -2px 4px rgba(15, 30, 22, 0.4);
 }
 
+/* 현재 묵주알: 제대 금빛 구슬 */
 .rosary-bead.is-current {
   width: 34px;
   height: 34px;
-  background: radial-gradient(circle at 32% 28%, #FFF7E2 0%, #DFC086 48%, #A88342 100%);
-  color: #3E2E14;
-  box-shadow: 0 0 0 4px rgba(176, 142, 82, 0.28), 0 4px 10px rgba(120, 90, 36, 0.3);
+  background: radial-gradient(circle at 32% 28%, #FFF9E6 0%, #E3C07B 48%, #9F7730 100%);
+  color: #3B2A0F;
+  box-shadow: 0 0 0 4px rgba(182, 142, 69, 0.32), 0 4px 12px rgba(138, 103, 39, 0.35);
   transform: scale(1.06);
 }
 
@@ -782,49 +837,6 @@ select {
   margin-top: 10px;
 }
 
-/* 순환 기록 카드 */
-.cycle-history-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.cycle-history-item {
-  padding: 13px 14px;
-  border-radius: var(--radius-sm);
-  background: var(--bg);
-  border: 1px solid var(--border);
-}
-
-.cycle-history-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 4px;
-}
-
-.cycle-history-title {
-  font-weight: 800;
-  font-size: 0.95rem;
-  color: var(--text);
-}
-
-.cycle-history-dates {
-  font-size: 0.82rem;
-  color: var(--text-muted);
-}
-
-.cycle-history-intentions {
-  margin-top: 6px;
-  font-size: 0.84rem;
-  color: var(--text-muted);
-  line-height: 1.5;
-}
-
 .prayer-controls {
   display: flex;
   gap: 10px;
@@ -863,8 +875,9 @@ select {
 }
 
 .summary-value {
-  font-size: 1.12rem;
-  font-weight: 800;
+  font-family: var(--font-serif);
+  font-size: 1.15rem;
+  font-weight: 700;
   color: var(--text);
 }
 
@@ -876,8 +889,9 @@ select {
 }
 
 .phase-section-title {
-  font-size: 0.98rem;
-  font-weight: 800;
+  font-family: var(--font-serif);
+  font-size: 1rem;
+  font-weight: 700;
   margin: 0;
 }
 
@@ -930,13 +944,13 @@ select {
 .day-cell.is-completed.petition {
   background: var(--petition);
   border-color: var(--petition);
-  color: #FFFFFF;
+  color: #FCF9F3;
 }
 
 .day-cell.is-completed.thanks {
   background: var(--thanks);
   border-color: var(--thanks);
-  color: #FFFFFF;
+  color: #FCF9F3;
 }
 
 .day-cell.is-no-record {
@@ -947,9 +961,9 @@ select {
 }
 
 .day-cell.is-future {
-  background: #F7F4EE;
-  border-color: #ECE6DC;
-  color: #B4ACA0;
+  background: #F4EDE1;
+  border-color: #E7DEC9;
+  color: #B0A594;
 }
 
 .day-cell.is-today {
@@ -1000,6 +1014,51 @@ select {
 .legend-dot.today {
   background: var(--bg);
   border: 2px solid var(--gold);
+}
+
+/* 순환 기록 카드 */
+.cycle-history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cycle-history-item {
+  padding: 13px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--gold);
+}
+
+.cycle-history-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.cycle-history-title {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: 0.96rem;
+  color: var(--text);
+}
+
+.cycle-history-dates {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.cycle-history-intentions {
+  margin-top: 6px;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  line-height: 1.5;
 }
 
 /* 폼 요소 */
@@ -1093,7 +1152,7 @@ select {
   display: block;
 }
 
-/* 세그먼트 버튼 (글자 크기 등) */
+/* 세그먼트 버튼 */
 .segment-group {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -1115,10 +1174,10 @@ select {
 .segment-btn.is-active {
   background: var(--petition);
   border-color: var(--petition);
-  color: #FFFFFF;
+  color: #FCF9F3;
 }
 
-/* 지향 편집 행 */
+/* 지향 편집 행 & 시간 선택 */
 .intention-edit-row {
   display: flex;
   gap: 8px;
@@ -1218,7 +1277,7 @@ details.accordion[open] summary::after {
 .slider {
   position: absolute;
   inset: 0;
-  background-color: #D4CCC0;
+  background-color: #CFC3AF;
   border-radius: 999px;
   cursor: pointer;
   transition: background-color 0.2s ease;
@@ -1231,7 +1290,7 @@ details.accordion[open] summary::after {
   width: 24px;
   left: 3px;
   top: 3px;
-  background-color: #FFFFFF;
+  background-color: #FCF9F3;
   border-radius: 50%;
   transition: transform 0.2s ease;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
@@ -1251,8 +1310,9 @@ details.accordion[open] summary::after {
   left: 50%;
   bottom: calc(84px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
-  background: #2A2622;
-  color: #FAF8F4;
+  background: #25201B;
+  color: #FCF9F3;
+  border: 1px solid rgba(182, 142, 69, 0.45);
   padding: 12px 20px;
   border-radius: 999px;
   font-size: 0.88rem;
@@ -1271,16 +1331,17 @@ details.accordion[open] summary::after {
 
 .welcome-title {
   margin: 0 0 10px;
-  font-size: 1.65rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
+  font-family: var(--font-serif);
+  font-size: 1.72rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 .welcome-desc {
   margin: 0;
   font-size: 0.94rem;
   color: var(--text-muted);
-  line-height: 1.7;
+  line-height: 1.72;
 }
 
 .sr-only {
