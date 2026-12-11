@@ -111,21 +111,11 @@ select {
   transform: translate3d(var(--px, 0px), var(--py, 0px), 0);
   transition: background-image 0.9s ease, filter 0.6s ease;
   filter: brightness(0.96) contrast(1.03);
-  animation: cathedral-living-drift 28s ease-in-out infinite alternate;
 }
 
 .cathedral-scene.scene-chapel {
   background-image: url('./images/notre-dame-rose-arch.jpg');
   background-position: center 46%;
-}
-
-@keyframes cathedral-living-drift {
-  0% {
-    background-position: 49% 40%;
-  }
-  100% {
-    background-position: 51% 45%;
-  }
 }
 
 .cathedral-canvas {
@@ -216,6 +206,67 @@ body.is-immersive .app-shell {
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 8px;
+}
+
+/* 날씨 · 배경 소리 선택 패널 */
+.atmosphere-panel {
+  margin-bottom: 16px;
+  padding: 16px 16px 14px;
+  border-radius: var(--radius-md);
+  background: rgba(28, 22, 16, 0.72);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(235, 210, 158, 0.38);
+  color: #FCF9F3;
+  box-shadow: 0 8px 26px rgba(16, 12, 8, 0.25);
+}
+
+.atmosphere-group {
+  margin-bottom: 12px;
+}
+
+.atmosphere-group:last-child {
+  margin-bottom: 0;
+}
+
+.atmosphere-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: rgba(245, 228, 192, 0.88);
+  margin-bottom: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.atmosphere-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.atmo-chip {
+  appearance: none;
+  border: 1px solid rgba(240, 220, 178, 0.35);
+  background: rgba(255, 255, 255, 0.08);
+  color: #FCF9F3;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.atmo-chip:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.atmo-chip.is-active {
+  background: rgba(212, 172, 96, 0.92);
+  border-color: #FAE2AF;
+  color: #1E170F;
+  font-weight: 700;
 }
 
 /* 노트르담 성소 아치 창 & 봉헌 촛불 배너 */
@@ -489,12 +540,12 @@ body.is-immersive .app-shell {
   height: 24px;
 }
 
-/* 카드 & 섹션 (고투광 석회암 프로스트 글라스 패널 + 금빛 성소 테두리) */
+/* 카드 & 섹션 (고투광 석회암 프로스트 글라스 패널 + GPU 최적화) */
 .card {
   position: relative;
-  background: rgba(252, 249, 243, 0.85);
-  backdrop-filter: blur(18px) saturate(1.14);
-  -webkit-backdrop-filter: blur(18px) saturate(1.14);
+  background: rgba(252, 249, 243, 0.87);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border: 1px solid rgba(226, 208, 174, 0.78);
   border-radius: var(--radius-lg);
   padding: 23px 20px;

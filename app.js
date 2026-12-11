@@ -42,6 +42,8 @@
       },
       fontSize: 'normal',
       beadSound: true,
+      weatherMode: 'sunlight',
+      preferredSound: 'cathedral',
       reminder: {
         enabled: false,
         time: '21:00',
@@ -68,6 +70,8 @@
         cycleStartedAt: parsed.cycleStartedAt || parsed.startDate || null,
         completedCycles: Array.isArray(parsed.completedCycles) ? parsed.completedCycles : [],
         beadSound: typeof parsed.beadSound === 'boolean' ? parsed.beadSound : true,
+        weatherMode: parsed.weatherMode || 'sunlight',
+        preferredSound: parsed.preferredSound || 'cathedral',
         customOfferings: { ...base.customOfferings, ...(parsed.customOfferings || {}) },
         reminder: { ...base.reminder, ...(parsed.reminder || {}) },
         prayerSession: { ...base.prayerSession, ...(parsed.prayerSession || {}) },
@@ -158,73 +162,346 @@
     }
   }
 
-  // 성당 내부의 고요한 오르간 잔향 분위기 소리 켜기/끄기
-  function toggleCathedralAmbience() {
+  const WEATHER_OPTIONS = [
+    { key: 'sunlight', label: '햇살' },
+    { key: 'snow', label: '눈' },
+    { key: 'rain', label: '비' },
+    { key: 'starlight', label: '별빛' },
+    { key: 'clear', label: '끄기' }
+  ];
+
+  const SOUND_OPTIONS = [
+    { key: 'off', label: '끄기' },
+    { key: 'cathedral', label: '성당 울림' },
+    { key: 'ocean', label: '파도 소리' },
+    { key: 'fireplace', label: '장작 소리' },
+    { key: 'rain', label: '빗소리' },
+    { key: 'forest', label: '고요한 바람' }
+  ];
+
+  let activeAmbientKey = 'off';
+  let atmospherePanelOpen = false;
+
+  function createNoiseBuffer(ctx, mode = 'pink') {
+    const sampleRate = ctx.sampleRate;
+    const length = sampleRate * 4;
+    const buffer = ctx.createBuffer(1, length, sampleRate);
+    const data = buffer.getChannelData(0);
+
+    if (mode === 'brown') {
+      let last = 0;
+      for (let i = 0; i < length; i++) {
+        const white = Math.random() * 2 - 1;
+        last = (last + 0.02 * white) / 1.02;
+        data[i] = last * 3.2;
+      }
+    } else {
+      // Pink noise (Voss-McCartney approximation)
+      let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+      for (let i = 0; i < length; i++) {
+        const white = Math.random() * 2 - 1;
+        b0 = 0.99886 * b0 + white * 0.0555179;
+        b1 = 0.99332 * b1 + white * 0.0750759;
+        b2 = 0.96900 * b2 + white * 0.1538520;
+        b3 = 0.86650 * b3 + white * 0.3104856;
+        b4 = 0.55000 * b4 + white * 0.5329522;
+        b5 = -0.7616 * b5 - white * 0.0168980;
+        data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.045;
+        b6 = white * 0.115926;
+      }
+    }
+    return buffer;
+  }
+
+  function stopAmbientSound(silent = false) {
+    if (!ambienceNodes) {
+      activeAmbientKey = 'off';
+      ambiencePlaying = false;
+      return;
+    }
+    try {
+      const ctx = getAudioContext();
+      const nodes = ambienceNodes;
+      ambienceNodes = null;
+      ambiencePlaying = false;
+      activeAmbientKey = 'off';
+
+      if (nodes.crackleTimer) clearTimeout(nodes.crackleTimer);
+      if (ctx && nodes.master) {
+        const now = ctx.currentTime;
+        nodes.master.gain.cancelScheduledValues(now);
+        nodes.master.gain.setValueAtTime(Math.max(0.0001, nodes.master.gain.value), now);
+        nodes.master.gain.linearRampToValueAtTime(0.0001, now + 0.65);
+        setTimeout(() => {
+          (nodes.stoppables || []).forEach((n) => {
+            try { n.stop(); } catch {}
+          });
+        }, 720);
+      }
+    } catch {
+      ambienceNodes = null;
+      ambiencePlaying = false;
+      activeAmbientKey = 'off';
+    }
+    if (!silent) {
+      syncImmersiveButtons();
+    }
+  }
+
+  function setAmbientSound(soundKey) {
+    if (soundKey === 'off') {
+      stopAmbientSound(false);
+      showToast('배경 소리를 껐습니다.');
+      render();
+      return;
+    }
+
+    stopAmbientSound(true);
     try {
       const ctx = getAudioContext();
       if (!ctx) return;
-
-      if (ambiencePlaying && ambienceNodes) {
-        const { master, oscs, lfo } = ambienceNodes;
-        const now = ctx.currentTime;
-        master.gain.cancelScheduledValues(now);
-        master.gain.setValueAtTime(master.gain.value, now);
-        master.gain.linearRampToValueAtTime(0.0001, now + 0.75);
-        setTimeout(() => {
-          oscs.forEach((o) => {
-            try { o.stop(); } catch {}
-          });
-          try { lfo.stop(); } catch {}
-        }, 820);
-        ambienceNodes = null;
-        ambiencePlaying = false;
-        showToast('성당 분위기 소리를 껐습니다.');
-        render();
-        return;
-      }
-
-      const master = ctx.createGain();
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(420, ctx.currentTime);
-
       const now = ctx.currentTime;
+      const master = ctx.createGain();
       master.gain.setValueAtTime(0.0001, now);
-      master.gain.linearRampToValueAtTime(0.038, now + 1.4);
-
-      const freqs = [130.81, 196.0, 261.63, 293.66]; // C3, G3, C4, D4 (따뜻한 성당 화음)
-      const oscs = freqs.map((f, idx) => {
-        const osc = ctx.createOscillator();
-        const og = ctx.createGain();
-        osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
-        osc.frequency.setValueAtTime(f, now);
-        og.gain.setValueAtTime(idx < 2 ? 0.32 : 0.16, now);
-        osc.connect(og);
-        og.connect(filter);
-        osc.start(now);
-        return osc;
-      });
-
-      // 아주 느린 호흡 같은 울림
-      const lfo = ctx.createOscillator();
-      const lfoGain = ctx.createGain();
-      lfo.type = 'sine';
-      lfo.frequency.setValueAtTime(0.085, now);
-      lfoGain.gain.setValueAtTime(95, now);
-      lfo.connect(lfoGain);
-      lfoGain.connect(filter.frequency);
-      lfo.start(now);
-
-      filter.connect(master);
       master.connect(ctx.destination);
 
-      ambienceNodes = { master, oscs, lfo };
+      const stoppables = [];
+      let crackleTimer = null;
+
+      if (soundKey === 'cathedral') {
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(420, now);
+
+        const freqs = [130.81, 196.0, 261.63, 293.66];
+        freqs.forEach((f, idx) => {
+          const osc = ctx.createOscillator();
+          const og = ctx.createGain();
+          osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
+          osc.frequency.setValueAtTime(f, now);
+          og.gain.setValueAtTime(idx < 2 ? 0.32 : 0.16, now);
+          osc.connect(og);
+          og.connect(filter);
+          osc.start(now);
+          stoppables.push(osc);
+        });
+
+        const lfo = ctx.createOscillator();
+        const lfoGain = ctx.createGain();
+        lfo.type = 'sine';
+        lfo.frequency.setValueAtTime(0.085, now);
+        lfoGain.gain.setValueAtTime(95, now);
+        lfo.connect(lfoGain);
+        lfoGain.connect(filter.frequency);
+        lfo.start(now);
+        stoppables.push(lfo);
+
+        filter.connect(master);
+        master.gain.linearRampToValueAtTime(0.038, now + 1.2);
+      } else if (soundKey === 'ocean') {
+        // 잔잔히 밀려왔다가 빠져나가는 파도 소리
+        const src = ctx.createBufferSource();
+        src.buffer = createNoiseBuffer(ctx, 'pink');
+        src.loop = true;
+
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(420, now);
+        lp.Q.setValueAtTime(0.7, now);
+
+        const waveGain = ctx.createGain();
+        waveGain.gain.setValueAtTime(0.55, now);
+
+        const lfo = ctx.createOscillator();
+        lfo.type = 'sine';
+        lfo.frequency.setValueAtTime(0.13, now); // 약 7.7초 주기 파도
+
+        const lfoAmp = ctx.createGain();
+        lfoAmp.gain.setValueAtTime(0.38, now);
+        lfo.connect(lfoAmp);
+        lfoAmp.connect(waveGain.gain);
+
+        const lfoFreq = ctx.createGain();
+        lfoFreq.gain.setValueAtTime(260, now);
+        lfo.connect(lfoFreq);
+        lfoFreq.connect(lp.frequency);
+
+        src.connect(lp);
+        lp.connect(waveGain);
+        waveGain.connect(master);
+
+        src.start(now);
+        lfo.start(now);
+        stoppables.push(src, lfo);
+        master.gain.linearRampToValueAtTime(0.16, now + 1.3);
+      } else if (soundKey === 'fireplace') {
+        // 따뜻한 벽난로 장작 타는 소리 (낮은 불길 울림 + 불규칙한 장작 탁탁 소리)
+        const rumble = ctx.createBufferSource();
+        rumble.buffer = createNoiseBuffer(ctx, 'brown');
+        rumble.loop = true;
+
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(170, now);
+
+        rumble.connect(lp);
+        lp.connect(master);
+        rumble.start(now);
+        stoppables.push(rumble);
+
+        const crackleBuf = createNoiseBuffer(ctx, 'pink');
+        const scheduleCrackle = () => {
+          if (activeAmbientKey !== 'fireplace') return;
+          try {
+            const cNow = ctx.currentTime;
+            const pop = ctx.createBufferSource();
+            pop.buffer = crackleBuf;
+            const hp = ctx.createBiquadFilter();
+            hp.type = 'bandpass';
+            hp.frequency.setValueAtTime(1400 + Math.random() * 2200, cNow);
+            hp.Q.setValueAtTime(2.5, cNow);
+
+            const pg = ctx.createGain();
+            const peak = 0.14 + Math.random() * 0.24;
+            pg.gain.setValueAtTime(0.001, cNow);
+            pg.gain.linearRampToValueAtTime(peak, cNow + 0.004);
+            pg.gain.exponentialRampToValueAtTime(0.0008, cNow + 0.025 + Math.random() * 0.035);
+
+            pop.connect(hp);
+            hp.connect(pg);
+            pg.connect(master);
+            pop.start(cNow, Math.random() * 3.5, 0.07);
+          } catch {}
+          crackleTimer = setTimeout(scheduleCrackle, 140 + Math.random() * 560);
+          if (ambienceNodes) ambienceNodes.crackleTimer = crackleTimer;
+        };
+        crackleTimer = setTimeout(scheduleCrackle, 250);
+        master.gain.linearRampToValueAtTime(0.14, now + 1.1);
+      } else if (soundKey === 'rain') {
+        // 창밖으로 잔잔히 내리는 빗소리
+        const src = ctx.createBufferSource();
+        src.buffer = createNoiseBuffer(ctx, 'pink');
+        src.loop = true;
+
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(1150, now);
+        bp.Q.setValueAtTime(0.55, now);
+
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(2600, now);
+
+        src.connect(bp);
+        bp.connect(lp);
+        lp.connect(master);
+        src.start(now);
+        stoppables.push(src);
+        master.gain.linearRampToValueAtTime(0.13, now + 1.2);
+      } else if (soundKey === 'forest') {
+        // 고요한 바람 소리
+        const src = ctx.createBufferSource();
+        src.buffer = createNoiseBuffer(ctx, 'pink');
+        src.loop = true;
+
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(480, now);
+        bp.Q.setValueAtTime(1.6, now);
+
+        const lfo = ctx.createOscillator();
+        lfo.type = 'sine';
+        lfo.frequency.setValueAtTime(0.09, now);
+        const lfoGain = ctx.createGain();
+        lfoGain.gain.setValueAtTime(210, now);
+        lfo.connect(lfoGain);
+        lfoGain.connect(bp.frequency);
+
+        src.connect(bp);
+        bp.connect(master);
+        src.start(now);
+        lfo.start(now);
+        stoppables.push(src, lfo);
+        master.gain.linearRampToValueAtTime(0.12, now + 1.3);
+      }
+
+      ambienceNodes = { master, stoppables, crackleTimer };
       ambiencePlaying = true;
-      showToast('성당의 고요한 울림을 켰습니다.');
+      activeAmbientKey = soundKey;
+      state.preferredSound = soundKey;
+      saveState();
+
+      const label = (SOUND_OPTIONS.find((s) => s.key === soundKey) || {}).label || '배경 소리';
+      showToast(`${label}를 켰습니다.`);
+      syncImmersiveButtons();
       render();
     } catch {
-      showToast('이 기기에서는 성당 분위기 소리를 재생할 수 없습니다.');
+      showToast('이 기기에서는 배경 소리를 재생할 수 없습니다.');
     }
+  }
+
+  function toggleCathedralAmbience() {
+    if (ambiencePlaying) {
+      setAmbientSound('off');
+    } else {
+      setAmbientSound(state.preferredSound && state.preferredSound !== 'off' ? state.preferredSound : 'cathedral');
+    }
+  }
+
+  function setWeatherMode(mode) {
+    state.weatherMode = mode;
+    saveState();
+    const opt = WEATHER_OPTIONS.find((w) => w.key === mode);
+    showToast(mode === 'clear' ? '날씨 효과를 껐습니다.' : `${opt ? opt.label : ''} 효과를 적용했습니다.`);
+    render();
+  }
+
+  function detectLocalWeather() {
+    if (!navigator.geolocation) {
+      showToast('이 기기에서는 위치 확인을 지원하지 않습니다. 원하는 날씨를 직접 선택해 주세요.');
+      return;
+    }
+    showToast('현재 위치의 날씨를 확인하고 있습니다...');
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          const lat = pos.coords.latitude.toFixed(3);
+          const lon = pos.coords.longitude.toFixed(3);
+          const res = await fetch(
+            `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=weather_code,is_day`,
+            { cache: 'no-cache' }
+          );
+          if (!res.ok) throw new Error('응답 오류');
+          const data = await res.json();
+          const code = data && data.current ? Number(data.current.weather_code) : 0;
+          const isDay = data && data.current ? Number(data.current.is_day) : 1;
+
+          let nextMode = 'sunlight';
+          let msg = '현재 날씨에 맞춰 햇살 효과를 적용했습니다.';
+          if ((code >= 71 && code <= 77) || code === 85 || code === 86) {
+            nextMode = 'snow';
+            msg = '현재 눈이 내려 눈 효과를 적용했습니다.';
+          } else if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82) || (code >= 95 && code <= 99)) {
+            nextMode = 'rain';
+            msg = '현재 비가 내려 비 효과를 적용했습니다.';
+          } else if (isDay === 0) {
+            nextMode = 'starlight';
+            msg = '현재 밤 시간이라 별빛 효과를 적용했습니다.';
+          }
+
+          state.weatherMode = nextMode;
+          saveState();
+          showToast(msg);
+          render();
+        } catch {
+          showToast('현재 날씨를 불러오지 못했습니다. 원하는 날씨를 직접 선택해 주세요.');
+        }
+      },
+      () => {
+        showToast('위치 권한이 없어 날씨를 확인하지 못했습니다. 직접 선택해 주세요.');
+      },
+      { timeout: 8000 }
+    );
   }
 
   let cathedralSceneMode = 'nave'; // 'nave' | 'chapel'
@@ -247,12 +524,13 @@
   function syncImmersiveButtons() {
     const immAmb = document.getElementById('btn-imm-ambience');
     if (immAmb) {
-      immAmb.textContent = ambiencePlaying ? '성당 울림 켜짐 · 끄기' : '성당 울림 켜기';
+      const curLabel = (SOUND_OPTIONS.find((s) => s.key === activeAmbientKey) || {}).label || '배경 소리';
+      immAmb.textContent = ambiencePlaying ? `${curLabel} 끄기` : '배경 소리 켜기';
       immAmb.classList.toggle('is-playing', ambiencePlaying);
     }
     const switchBtn = document.getElementById('btn-switch-scene');
     if (switchBtn) {
-      switchBtn.textContent = cathedralSceneMode === 'nave' ? '장미창 소성당 보기' : '중앙 본당 보기';
+      switchBtn.textContent = cathedralSceneMode === 'nave' ? '본당 샹들리에 보기' : '제대 성소 보기';
     }
   }
 
@@ -260,10 +538,10 @@
     cathedralSceneMode = cathedralSceneMode === 'nave' ? 'chapel' : 'nave';
     applyCathedralScene();
     syncImmersiveButtons();
-    showToast(cathedralSceneMode === 'nave' ? '중앙 본당 시점으로 전환했습니다.' : '장미창 소성당 시점으로 전환했습니다.');
+    showToast(cathedralSceneMode === 'nave' ? '제대 성소 시점으로 전환했습니다.' : '본당 샹들리에 시점으로 전환했습니다.');
   }
 
-  // 3D 시차(Parallax) + 성당 빛줄기 및 부유 미세 빛입자(Canvas)
+  // 30fps GPU 최적화 3D 시차 + 날씨 효과(햇살·눈·비·별빛) Canvas
   function initCathedralAtmosphere() {
     const sceneEl = document.getElementById('cathedral-scene');
     const canvas = document.getElementById('cathedral-canvas');
@@ -283,8 +561,8 @@
         (e) => {
           const nx = (e.clientX / window.innerWidth - 0.5) * 2;
           const ny = (e.clientY / window.innerHeight - 0.5) * 2;
-          targetX = -nx * 18;
-          targetY = -ny * 12;
+          targetX = -nx * 14;
+          targetY = -ny * 9;
         },
         { passive: true }
       );
@@ -295,8 +573,8 @@
           if (typeof e.gamma === 'number' && typeof e.beta === 'number') {
             const gx = Math.max(-25, Math.min(25, e.gamma)) / 25;
             const gy = Math.max(-25, Math.min(25, e.beta - 45)) / 25;
-            targetX = -gx * 16;
-            targetY = -gy * 12;
+            targetX = -gx * 12;
+            targetY = -gy * 9;
           }
         },
         { passive: true }
@@ -304,7 +582,7 @@
     }
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       canvas.width = Math.floor(window.innerWidth * dpr);
       canvas.height = Math.floor(window.innerHeight * dpr);
       canvas.style.width = `${window.innerWidth}px`;
@@ -314,80 +592,151 @@
     resize();
     window.addEventListener('resize', resize, { passive: true });
 
-    // 성당 빛 속을 천천히 떠다니는 금빛 먼지·향 입자
-    const motes = Array.from({ length: 46 }, (_, i) => ({
+    const isMobile = window.innerWidth < 600;
+    const moteCount = isMobile ? 22 : 38;
+    const snowCount = isMobile ? 38 : 68;
+    const rainCount = isMobile ? 42 : 76;
+
+    const motes = Array.from({ length: moteCount }, (_, i) => ({
       x: Math.random() * window.innerWidth,
       y: Math.random() * window.innerHeight,
-      r: 0.9 + Math.random() * 2.1,
-      depth: 0.35 + (i % 5) * 0.16,
-      vx: (Math.random() - 0.5) * 0.14,
-      vy: -(0.08 + Math.random() * 0.22),
+      r: 0.9 + Math.random() * 2.0,
+      depth: 0.35 + (i % 5) * 0.14,
+      vx: (Math.random() - 0.5) * 0.16,
+      vy: -(0.1 + Math.random() * 0.24),
       phase: Math.random() * Math.PI * 2,
       warm: i % 4 !== 0
     }));
 
+    const flakes = Array.from({ length: snowCount }, (_, i) => ({
+      x: Math.random() * window.innerWidth,
+      y: Math.random() * window.innerHeight,
+      r: 1.4 + Math.random() * 2.8,
+      vy: 0.55 + Math.random() * 1.1,
+      drift: 0.35 + Math.random() * 0.65,
+      phase: Math.random() * Math.PI * 2,
+      alpha: 0.42 + (i % 5) * 0.11
+    }));
+
+    const drops = Array.from({ length: rainCount }, () => ({
+      x: Math.random() * window.innerWidth,
+      y: Math.random() * window.innerHeight,
+      len: 14 + Math.random() * 18,
+      vy: 7.5 + Math.random() * 5.5,
+      vx: -1.4 - Math.random() * 0.8,
+      alpha: 0.18 + Math.random() * 0.24
+    }));
+
+    let lastFrameTime = 0;
+
     const drawFrame = (ts) => {
-      if (!document.hidden) {
-        // 부드러운 3D 시차 보간
-        const scrollShift = Math.min(24, (window.scrollY || 0) * 0.035);
-        curX += (targetX - curX) * 0.045;
-        curY += (targetY - scrollShift - curY) * 0.045;
-        sceneEl.style.setProperty('--px', `${curX.toFixed(2)}px`);
-        sceneEl.style.setProperty('--py', `${curY.toFixed(2)}px`);
-
-        if (ctx) {
-          const w = window.innerWidth;
-          const h = window.innerHeight;
-          ctx.clearRect(0, 0, w, h);
-
+      // 30fps 제한으로 모바일·맥 모두 부드럽고 배터리 절약
+      if (ts - lastFrameTime >= 32) {
+        lastFrameTime = ts;
+        if (!document.hidden) {
           const t = ts * 0.00035;
-          // 1. 스테인드글라스에서 사선으로 쏟아지는 성당 빛줄기
-          const beams = [
-            { x: w * 0.22 + Math.sin(t) * 24, width: w * 0.22, color: 'rgba(255, 226, 158, 0.11)' },
-            { x: w * 0.52 + Math.cos(t * 0.8) * 28, width: w * 0.28, color: 'rgba(255, 236, 184, 0.13)' },
-            { x: w * 0.78 + Math.sin(t * 1.1 + 1) * 20, width: w * 0.2, color: 'rgba(130, 174, 224, 0.075)' }
-          ];
+          const idleX = reduceMotion ? 0 : Math.sin(t * 0.7) * 5;
+          const idleY = reduceMotion ? 0 : Math.cos(t * 0.5) * 3.5;
+          const scrollShift = Math.min(18, (window.scrollY || 0) * 0.025);
 
-          beams.forEach((b) => {
-            ctx.save();
-            const grad = ctx.createLinearGradient(b.x, 0, b.x - w * 0.18, h * 0.92);
-            grad.addColorStop(0, b.color);
-            grad.addColorStop(0.65, b.color.replace(/0\.\d+\)/, '0.04)'));
-            grad.addColorStop(1, 'rgba(255, 235, 190, 0)');
-            ctx.fillStyle = grad;
-            ctx.beginPath();
-            ctx.moveTo(b.x - b.width * 0.35, 0);
-            ctx.lineTo(b.x + b.width * 0.35, 0);
-            ctx.lineTo(b.x - w * 0.18 + b.width * 0.85, h);
-            ctx.lineTo(b.x - w * 0.18 - b.width * 0.65, h);
-            ctx.closePath();
-            ctx.fill();
-            ctx.restore();
-          });
+          curX += (targetX + idleX - curX) * 0.06;
+          curY += (targetY + idleY - scrollShift - curY) * 0.06;
+          sceneEl.style.setProperty('--px', `${curX.toFixed(1)}px`);
+          sceneEl.style.setProperty('--py', `${curY.toFixed(1)}px`);
 
-          // 2. 빛줄기 속에 은은히 떠다니는 금빛 미세 입자
-          if (!reduceMotion) {
-            motes.forEach((m) => {
-              m.x += m.vx + Math.sin(t * 2 + m.phase) * 0.12;
-              m.y += m.vy;
-              if (m.y < -12) {
-                m.y = h + 12;
-                m.x = Math.random() * w;
+          if (ctx) {
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            ctx.clearRect(0, 0, w, h);
+
+            const mode = state.weatherMode || 'sunlight';
+            if (mode === 'clear') {
+              // 효과 끄기
+            } else if (mode === 'sunlight') {
+              const beams = [
+                { x: w * 0.22 + Math.sin(t) * 20, width: w * 0.22, color: 'rgba(255, 226, 158, 0.11)' },
+                { x: w * 0.54 + Math.cos(t * 0.8) * 24, width: w * 0.28, color: 'rgba(255, 236, 184, 0.12)' },
+                { x: w * 0.8 + Math.sin(t * 1.1 + 1) * 18, width: w * 0.2, color: 'rgba(130, 174, 224, 0.07)' }
+              ];
+
+              beams.forEach((b) => {
+                const grad = ctx.createLinearGradient(b.x, 0, b.x - w * 0.16, h * 0.9);
+                grad.addColorStop(0, b.color);
+                grad.addColorStop(0.65, b.color.replace(/0\.\d+\)/, '0.035)'));
+                grad.addColorStop(1, 'rgba(255, 235, 190, 0)');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.moveTo(b.x - b.width * 0.35, 0);
+                ctx.lineTo(b.x + b.width * 0.35, 0);
+                ctx.lineTo(b.x - w * 0.16 + b.width * 0.85, h);
+                ctx.lineTo(b.x - w * 0.16 - b.width * 0.65, h);
+                ctx.closePath();
+                ctx.fill();
+              });
+
+              if (!reduceMotion) {
+                motes.forEach((m) => {
+                  m.x += m.vx + Math.sin(t * 2 + m.phase) * 0.14;
+                  m.y += m.vy;
+                  if (m.y < -10) { m.y = h + 10; m.x = Math.random() * w; }
+                  if (m.x < -10) m.x = w + 10;
+                  if (m.x > w + 10) m.x = -10;
+
+                  const shimmer = 0.35 + 0.55 * (0.5 + 0.5 * Math.sin(t * 4.5 + m.phase));
+                  ctx.beginPath();
+                  ctx.arc(m.x + curX * m.depth * 0.5, m.y + curY * m.depth * 0.5, m.r, 0, Math.PI * 2);
+                  ctx.fillStyle = m.warm
+                    ? `rgba(255, 236, 180, ${(shimmer * 0.72).toFixed(2)})`
+                    : `rgba(220, 236, 255, ${(shimmer * 0.5).toFixed(2)})`;
+                  ctx.fill();
+                });
               }
-              if (m.x < -12) m.x = w + 12;
-              if (m.x > w + 12) m.x = -12;
-
-              const shimmer = 0.32 + 0.55 * (0.5 + 0.5 * Math.sin(t * 4.5 + m.phase));
-              const px = m.x + curX * m.depth * 0.6;
-              const py = m.y + curY * m.depth * 0.6;
-
-              ctx.beginPath();
-              ctx.arc(px, py, m.r, 0, Math.PI * 2);
-              ctx.fillStyle = m.warm
-                ? `rgba(255, 235, 178, ${(shimmer * 0.72).toFixed(3)})`
-                : `rgba(218, 234, 255, ${(shimmer * 0.52).toFixed(3)})`;
-              ctx.fill();
-            });
+            } else if (mode === 'snow') {
+              // 고요히 내리는 눈
+              flakes.forEach((f) => {
+                if (!reduceMotion) {
+                  f.y += f.vy;
+                  f.x += Math.sin(t * 3 + f.phase) * f.drift;
+                  if (f.y > h + 10) { f.y = -10; f.x = Math.random() * w; }
+                  if (f.x < -10) f.x = w + 10;
+                  if (f.x > w + 10) f.x = -10;
+                }
+                ctx.beginPath();
+                ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(255, 253, 248, ${f.alpha.toFixed(2)})`;
+                ctx.fill();
+              });
+            } else if (mode === 'rain') {
+              // 잔잔히 내리는 비
+              ctx.lineWidth = 1.2;
+              ctx.lineCap = 'round';
+              drops.forEach((d) => {
+                if (!reduceMotion) {
+                  d.x += d.vx;
+                  d.y += d.vy;
+                  if (d.y > h + 20) { d.y = -20; d.x = Math.random() * (w + 80); }
+                  if (d.x < -20) d.x = w + 20;
+                }
+                ctx.strokeStyle = `rgba(226, 238, 250, ${d.alpha.toFixed(2)})`;
+                ctx.beginPath();
+                ctx.moveTo(d.x, d.y);
+                ctx.lineTo(d.x + d.vx * 2.2, d.y + d.len);
+                ctx.stroke();
+              });
+            } else if (mode === 'starlight') {
+              // 밤하늘의 고요한 별빛
+              ctx.fillStyle = 'rgba(14, 24, 44, 0.22)';
+              ctx.fillRect(0, 0, w, h);
+              motes.forEach((m) => {
+                const twinkle = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(t * 6 + m.phase));
+                ctx.beginPath();
+                ctx.arc(m.x, m.y, m.r * 1.15, 0, Math.PI * 2);
+                ctx.fillStyle = m.warm
+                  ? `rgba(255, 240, 194, ${(twinkle * 0.82).toFixed(2)})`
+                  : `rgba(210, 228, 255, ${(twinkle * 0.78).toFixed(2)})`;
+                ctx.fill();
+              });
+            }
           }
         }
       }
@@ -405,15 +754,47 @@
       </span>
     `).join('');
 
+    const curWeatherLabel = (WEATHER_OPTIONS.find((w) => w.key === (state.weatherMode || 'sunlight')) || {}).label || '햇살';
+    const curSoundLabel = (SOUND_OPTIONS.find((s) => s.key === activeAmbientKey) || {}).label || '끄기';
+    const atmoSummary = activeAmbientKey !== 'off' ? `${curSoundLabel} · ${curWeatherLabel}` : `날씨 · 소리 (${curWeatherLabel})`;
+
+    const weatherChips = WEATHER_OPTIONS.map(
+      (w) =>
+        `<button type="button" class="atmo-chip ${(state.weatherMode || 'sunlight') === w.key ? 'is-active' : ''}" data-weather="${w.key}">${w.label}</button>`
+    ).join('');
+
+    const soundChips = SOUND_OPTIONS.map(
+      (s) =>
+        `<button type="button" class="atmo-chip ${activeAmbientKey === s.key ? 'is-active' : ''}" data-sound="${s.key}">${s.label}</button>`
+    ).join('');
+
+    const panelHtml = atmospherePanelOpen
+      ? `
+        <section class="atmosphere-panel" aria-label="날씨와 배경 소리 설정">
+          <div class="atmosphere-group">
+            <div class="atmosphere-label">
+              <span>날씨 효과</span>
+              <button type="button" id="btn-auto-weather" class="atmo-chip" style="padding:3px 10px; font-size:0.74rem;">현재 날씨 자동</button>
+            </div>
+            <div class="atmosphere-chips">${weatherChips}</div>
+          </div>
+          <div class="atmosphere-group">
+            <div class="atmosphere-label"><span>배경 소리</span></div>
+            <div class="atmosphere-chips">${soundChips}</div>
+          </div>
+        </section>
+      `
+      : '';
+
     return `
       <section class="sanctuary-banner ${compact ? 'is-compact' : ''}">
-        <img class="sanctuary-banner-img" src="./images/notre-dame-rose-arch.jpg" alt="파리 노트르담 대성당 장미창과 봉헌 촛불" />
+        <img class="sanctuary-banner-img" src="./images/notre-dame-rose-arch.jpg" alt="파리 노트르담 대성당 내부와 봉헌 촛불" />
         <div class="sanctuary-banner-overlay">
           <div>
             <div class="sanctuary-caption">파리 노트르담 대성당 안에서</div>
             <div class="sanctuary-controls">
-              <button type="button" id="btn-toggle-ambience" class="ambience-pill ${ambiencePlaying ? 'is-playing' : ''}">
-                ${ambiencePlaying ? '성당 울림 켜짐' : '성당 울림 켜기'}
+              <button type="button" id="btn-toggle-atmo-panel" class="ambience-pill ${atmospherePanelOpen || ambiencePlaying ? 'is-playing' : ''}">
+                ${escapeHtml(atmoSummary)}
               </button>
               <button type="button" id="btn-enter-immersive" class="ambience-pill">
                 성당 바라보기
@@ -423,7 +804,36 @@
           <div class="candle-row" aria-label="봉헌 촛불">${candles}</div>
         </div>
       </section>
+      ${panelHtml}
     `;
+  }
+
+  function bindSanctuaryControls(container) {
+    const panelBtn = document.getElementById('btn-toggle-atmo-panel');
+    if (panelBtn) {
+      panelBtn.addEventListener('click', () => {
+        atmospherePanelOpen = !atmospherePanelOpen;
+        render();
+      });
+    }
+
+    const immBtn = document.getElementById('btn-enter-immersive');
+    if (immBtn) {
+      immBtn.addEventListener('click', () => setImmersiveMode(true));
+    }
+
+    const autoWeatherBtn = document.getElementById('btn-auto-weather');
+    if (autoWeatherBtn) {
+      autoWeatherBtn.addEventListener('click', detectLocalWeather);
+    }
+
+    container.querySelectorAll('[data-weather]').forEach((btn) => {
+      btn.addEventListener('click', () => setWeatherMode(btn.dataset.weather));
+    });
+
+    container.querySelectorAll('[data-sound]').forEach((btn) => {
+      btn.addEventListener('click', () => setAmbientSound(btn.dataset.sound));
+    });
   }
 
   function startNextCycle() {
@@ -1064,15 +1474,7 @@
       nextCycleBtn.addEventListener('click', startNextCycle);
     }
 
-    const ambBtn = document.getElementById('btn-toggle-ambience');
-    if (ambBtn) {
-      ambBtn.addEventListener('click', toggleCathedralAmbience);
-    }
-
-    const immBtn = document.getElementById('btn-enter-immersive');
-    if (immBtn) {
-      immBtn.addEventListener('click', () => setImmersiveMode(true));
-    }
+    bindSanctuaryControls(container);
 
     document.getElementById('btn-start-prayer').addEventListener('click', () => {
       playCathedralBell();
@@ -1276,15 +1678,7 @@
     `;
 
     // 이벤트 연결
-    const prayAmbBtn = document.getElementById('btn-toggle-ambience');
-    if (prayAmbBtn) {
-      prayAmbBtn.addEventListener('click', toggleCathedralAmbience);
-    }
-
-    const prayImmBtn = document.getElementById('btn-enter-immersive');
-    if (prayImmBtn) {
-      prayImmBtn.addEventListener('click', () => setImmersiveMode(true));
-    }
+    bindSanctuaryControls(container);
 
     const backBtn = document.getElementById('btn-pray-back-today');
     if (backBtn) {
