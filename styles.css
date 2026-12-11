@@ -100,17 +100,17 @@ select {
 
 .cathedral-scene {
   position: absolute;
-  inset: -4%;
-  width: 108%;
-  height: 108%;
+  inset: -2%;
+  width: 104%;
+  height: 104%;
   background-image: url('./images/notre-dame-nave.jpg');
   background-size: cover;
-  background-position: center 42%;
+  background-position: center 44%;
   background-repeat: no-repeat;
   will-change: transform;
-  transform: translate3d(var(--px, 0px), var(--py, 0px), 0) scale(1.04);
+  transform: translate3d(var(--px, 0px), var(--py, 0px), 0);
   transition: background-image 0.9s ease, filter 0.6s ease;
-  filter: brightness(0.95) contrast(1.04) saturate(1.06);
+  filter: brightness(0.96) contrast(1.03);
   animation: cathedral-living-drift 28s ease-in-out infinite alternate;
 }
 

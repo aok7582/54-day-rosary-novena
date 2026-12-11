@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rosary-54-v7';
+const CACHE_NAME = 'rosary-54-v8';
 const ASSETS = [
   './',
   './index.html',
