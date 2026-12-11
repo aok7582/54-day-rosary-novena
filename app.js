@@ -195,6 +195,20 @@
     return `${date.getFullYear()}년 ${date.getMonth() + 1}월 ${date.getDate()}일 ${WEEKDAYS_KO[date.getDay()]}`;
   }
 
+  function formatKoreanTime(date) {
+    if (!date) return '';
+    const h = date.getHours();
+    const m = String(date.getMinutes()).padStart(2, '0');
+    const period = h < 12 ? '오전' : '오후';
+    const h12 = h % 12 === 0 ? 12 : h % 12;
+    return `${period} ${h12}시 ${m}분`;
+  }
+
+  function formatKoreanDateTime(date) {
+    if (!date) return '';
+    return `${formatKoreanDate(date)} ${formatKoreanTime(date)}`;
+  }
+
   function formatShortKoreanDate(date) {
     if (!date) return '';
     return `${date.getMonth() + 1}월 ${date.getDate()}일 (${WEEKDAYS_KO[date.getDay()][0]})`;
@@ -690,7 +704,7 @@
       : `${viewingDay}일차 완료`;
 
     const subText = info.completedDate
-      ? `완료 기록: ${formatKoreanDate(info.completedDate)} · 전체 제${info.overallNovena}구일기도`
+      ? `완료 시각: ${formatKoreanDateTime(info.completedDate)} · 전체 제${info.overallNovena}구일기도`
       : `완료한 기도 ${counts.total}일 · 전체 제${info.overallNovena}구일기도`;
 
     container.innerHTML = `
@@ -763,7 +777,11 @@
         state.prayerSession = { day: getNextUncompletedDay(), stepIndex: 0, beadCount: 0 };
         saveState();
       }
-      showToast(next ? `${viewingDay}일차 기도를 완료로 기록했습니다.` : `${viewingDay}일차 완료 표시를 해제했습니다.`);
+      showToast(
+        next
+          ? `${viewingDay}일차 기도를 완료로 기록했습니다 (${formatKoreanTime(new Date())}).`
+          : `${viewingDay}일차 완료 표시를 해제했습니다.`
+      );
       render();
     });
 
@@ -1096,7 +1114,7 @@
         activeDay = null;
         state.prayerSession = { day: getNextUncompletedDay(), stepIndex: 0, beadCount: 0 };
         saveState();
-        showToast(`${viewingDay}일차 묵주기도를 완료했습니다.`);
+        showToast(`${viewingDay}일차 묵주기도를 완료했습니다 (${formatKoreanTime(new Date())}).`);
         currentTab = 'progress';
         selectedProgressDay = viewingDay;
         render();
@@ -1163,8 +1181,8 @@
     else if (selIsCurrentNext) selStatusText = '다음 기도';
 
     const selSubtitle = selDone && selInfo.completedDate
-      ? `완료 기록: ${formatKoreanDate(selInfo.completedDate)}`
-      : '기도를 마친 뒤 완료로 기록됩니다.';
+      ? `기도 시각: ${formatKoreanDateTime(selInfo.completedDate)}`
+      : '기도를 마친 뒤 날짜와 시각이 함께 기록됩니다.';
 
     const completedCyclesList = state.completedCycles || [];
     const lifetimeDays = completedCyclesList.length * 54 + counts.total;
@@ -1291,7 +1309,11 @@
     document.getElementById('btn-detail-toggle').addEventListener('click', () => {
       const next = !isDayCompleted(defaultSel);
       toggleDayCompleted(defaultSel, next);
-      showToast(next ? `${defaultSel}일차를 완료로 기록했습니다.` : `${defaultSel}일차 기록을 해제했습니다.`);
+      showToast(
+        next
+          ? `${defaultSel}일차를 완료로 기록했습니다 (${formatKoreanTime(new Date())}).`
+          : `${defaultSel}일차 기록을 해제했습니다.`
+      );
       render();
     });
 
