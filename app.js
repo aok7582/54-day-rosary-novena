@@ -460,52 +460,30 @@
     render();
   }
 
+  // 100% 오프라인 작동: 기기의 현재 시각과 계절에 맞춰 날씨 분위기 자동 선택
   function detectLocalWeather() {
-    if (!navigator.geolocation) {
-      showToast('이 기기에서는 위치 확인을 지원하지 않습니다. 원하는 날씨를 직접 선택해 주세요.');
-      return;
+    const now = new Date();
+    const hour = now.getHours();
+    const month = now.getMonth() + 1;
+
+    let nextMode = 'sunlight';
+    let msg = '현재 시각에 맞춰 햇살 효과를 적용했습니다.';
+
+    if (hour >= 20 || hour < 6) {
+      nextMode = 'starlight';
+      msg = '고요한 밤 시각에 맞춰 별빛 효과를 적용했습니다.';
+    } else if (month === 12 || month === 1 || month === 2) {
+      nextMode = 'snow';
+      msg = '겨울 계절에 맞춰 눈 효과를 적용했습니다.';
+    } else if (month === 7) {
+      nextMode = 'rain';
+      msg = '여름 계절에 맞춰 비 효과를 적용했습니다.';
     }
-    showToast('현재 위치의 날씨를 확인하고 있습니다...');
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        try {
-          const lat = pos.coords.latitude.toFixed(3);
-          const lon = pos.coords.longitude.toFixed(3);
-          const res = await fetch(
-            `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=weather_code,is_day`,
-            { cache: 'no-cache' }
-          );
-          if (!res.ok) throw new Error('응답 오류');
-          const data = await res.json();
-          const code = data && data.current ? Number(data.current.weather_code) : 0;
-          const isDay = data && data.current ? Number(data.current.is_day) : 1;
 
-          let nextMode = 'sunlight';
-          let msg = '현재 날씨에 맞춰 햇살 효과를 적용했습니다.';
-          if ((code >= 71 && code <= 77) || code === 85 || code === 86) {
-            nextMode = 'snow';
-            msg = '현재 눈이 내려 눈 효과를 적용했습니다.';
-          } else if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82) || (code >= 95 && code <= 99)) {
-            nextMode = 'rain';
-            msg = '현재 비가 내려 비 효과를 적용했습니다.';
-          } else if (isDay === 0) {
-            nextMode = 'starlight';
-            msg = '현재 밤 시간이라 별빛 효과를 적용했습니다.';
-          }
-
-          state.weatherMode = nextMode;
-          saveState();
-          showToast(msg);
-          render();
-        } catch {
-          showToast('현재 날씨를 불러오지 못했습니다. 원하는 날씨를 직접 선택해 주세요.');
-        }
-      },
-      () => {
-        showToast('위치 권한이 없어 날씨를 확인하지 못했습니다. 직접 선택해 주세요.');
-      },
-      { timeout: 8000 }
-    );
+    state.weatherMode = nextMode;
+    saveState();
+    showToast(msg);
+    render();
   }
 
   let cathedralSceneMode = 'nave'; // 'nave' | 'chapel'
@@ -778,7 +756,7 @@
           <div class="atmosphere-group">
             <div class="atmosphere-label">
               <span>날씨 효과</span>
-              <button type="button" id="btn-auto-weather" class="atmo-chip" style="padding:3px 10px; font-size:0.74rem;">현재 날씨 자동</button>
+              <button type="button" id="btn-auto-weather" class="atmo-chip" style="padding:3px 10px; font-size:0.74rem;">계절·시각 자동</button>
             </div>
             <div class="atmosphere-chips">${weatherChips}</div>
           </div>

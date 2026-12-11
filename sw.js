@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rosary-54-v11';
+const CACHE_NAME = 'rosary-54-v12';
 const ASSETS = [
   './',
   './index.html',
@@ -61,7 +61,18 @@ self.addEventListener('fetch', (event) => {
 
   event.respondWith(
     caches.match(event.request).then((cached) => {
-      const networkFetch = fetch(event.request)
+      if (cached) {
+        // 오프라인 즉시 응답 + 온라인일 때 백그라운드 갱신
+        fetch(event.request)
+          .then((response) => {
+            if (response && response.status === 200 && response.type === 'basic') {
+              caches.open(CACHE_NAME).then((cache) => cache.put(event.request, response));
+            }
+          })
+          .catch(() => {});
+        return cached;
+      }
+      return fetch(event.request)
         .then((response) => {
           if (response && response.status === 200 && response.type === 'basic') {
             const copy = response.clone();
@@ -69,8 +80,12 @@ self.addEventListener('fetch', (event) => {
           }
           return response;
         })
-        .catch(() => cached);
-      return cached || networkFetch;
+        .catch(() => {
+          if (event.request.mode === 'navigate') {
+            return caches.match('./index.html');
+          }
+          return undefined;
+        });
     })
   );
 });
