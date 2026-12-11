@@ -69,13 +69,6 @@ body {
   margin: 0;
   padding: 0;
   background-color: var(--bg);
-  /* 대성당 석회암 위로 은은하게 스며드는 장미창 빛 */
-  background-image:
-    radial-gradient(ellipse 85% 42% at 18% -4%, rgba(31, 62, 99, 0.09) 0%, transparent 65%),
-    radial-gradient(ellipse 75% 38% at 84% -2%, rgba(182, 142, 69, 0.13) 0%, transparent 65%),
-    radial-gradient(ellipse 55% 28% at 50% 0%, var(--rose-tint) 0%, transparent 60%),
-    linear-gradient(180deg, #F7F1E7 0%, #F3ECE0 52%, #EFE6D7 100%);
-  background-attachment: fixed;
   color: var(--text);
   font-family: var(--font-sans);
   font-size: var(--font-base);
@@ -94,11 +87,200 @@ select {
   color: inherit;
 }
 
+/* 파리 노트르담 대성당 내부 몰입형 성당 배경 */
+.cathedral-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-color: #EFE6D6;
+  background-image:
+    linear-gradient(180deg, rgba(245, 239, 228, 0.52) 0%, rgba(245, 239, 228, 0.72) 45%, rgba(239, 230, 214, 0.86) 100%),
+    url('./images/notre-dame-nave.jpg');
+  background-size: cover;
+  background-position: center top;
+  background-repeat: no-repeat;
+}
+
+.cathedral-light-rays {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 65% 45% at 50% 6%, rgba(246, 214, 134, 0.24) 0%, transparent 65%),
+    radial-gradient(ellipse 45% 35% at 22% 14%, rgba(31, 62, 99, 0.1) 0%, transparent 60%),
+    radial-gradient(ellipse 45% 35% at 78% 14%, rgba(168, 72, 90, 0.08) 0%, transparent 60%);
+  animation: cathedral-breathe 12s ease-in-out infinite alternate;
+}
+
+@keyframes cathedral-breathe {
+  0% {
+    opacity: 0.72;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
 .app-shell {
+  position: relative;
+  z-index: 1;
   min-height: 100vh;
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
+}
+
+/* 노트르담 성소 아치 창 & 봉헌 촛불 배너 */
+.sanctuary-banner {
+  position: relative;
+  border-radius: 26px 26px 18px 18px;
+  overflow: hidden;
+  border: 1px solid rgba(182, 142, 69, 0.45);
+  box-shadow: var(--shadow-md), inset 0 0 0 1px rgba(255, 248, 230, 0.35);
+  margin-bottom: 16px;
+  min-height: 158px;
+  background: #2C251E;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.sanctuary-banner.is-compact {
+  min-height: 124px;
+}
+
+.sanctuary-banner-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 32%;
+  filter: brightness(0.94) saturate(1.04);
+}
+
+.sanctuary-banner-overlay {
+  position: relative;
+  z-index: 1;
+  padding: 20px 18px 14px;
+  background: linear-gradient(180deg, rgba(28, 22, 16, 0.06) 0%, rgba(28, 22, 16, 0.46) 58%, rgba(26, 20, 14, 0.78) 100%);
+  color: #FCF9F3;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sanctuary-caption {
+  font-family: var(--font-serif);
+  font-size: 0.92rem;
+  letter-spacing: 0.02em;
+  color: rgba(252, 249, 243, 0.95);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
+}
+
+.sanctuary-subcaption {
+  font-size: 0.76rem;
+  color: rgba(245, 230, 198, 0.88);
+  margin-top: 2px;
+}
+
+/* 봉헌 촛불 (은은하게 흔들리는 불꽃) */
+.candle-row {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 9px;
+  padding: 2px 4px;
+  flex-shrink: 0;
+}
+
+.votive-candle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.candle-flame {
+  width: 7px;
+  height: 12px;
+  border-radius: 50% 50% 50% 50% / 65% 65% 35% 35%;
+  background: radial-gradient(circle at 50% 72%, #FFFDF4 0%, #FFE08A 48%, #E59835 100%);
+  box-shadow: 0 0 10px 3px rgba(255, 208, 108, 0.65), 0 0 22px 6px rgba(240, 168, 60, 0.35);
+  transform-origin: bottom center;
+  animation: flame-flicker 2.8s ease-in-out infinite;
+}
+
+.votive-candle:nth-child(2) .candle-flame {
+  animation-duration: 3.3s;
+  animation-delay: -0.9s;
+}
+
+.votive-candle:nth-child(3) .candle-flame {
+  animation-duration: 2.5s;
+  animation-delay: -1.6s;
+}
+
+.votive-candle:nth-child(4) .candle-flame {
+  animation-duration: 3.6s;
+  animation-delay: -0.4s;
+}
+
+.votive-candle:nth-child(5) .candle-flame {
+  animation-duration: 2.9s;
+  animation-delay: -2.1s;
+}
+
+.candle-wax {
+  width: 9px;
+  height: 16px;
+  margin-top: 1px;
+  border-radius: 2px 2px 1px 1px;
+  background: linear-gradient(180deg, #FFF7E4 0%, #E7D4B1 100%);
+  box-shadow: inset 0 2px 3px rgba(255, 224, 150, 0.6);
+}
+
+.votive-candle:nth-child(2) .candle-wax { height: 21px; }
+.votive-candle:nth-child(3) .candle-wax { height: 24px; }
+.votive-candle:nth-child(4) .candle-wax { height: 19px; }
+.votive-candle:nth-child(5) .candle-wax { height: 15px; }
+
+@keyframes flame-flicker {
+  0%, 100% {
+    transform: scale(1) rotate(-1.5deg);
+    opacity: 0.94;
+  }
+  35% {
+    transform: scale(1.06, 1.12) rotate(2deg);
+    opacity: 1;
+  }
+  65% {
+    transform: scale(0.95, 0.92) rotate(-2deg);
+    opacity: 0.88;
+  }
+}
+
+.ambience-pill {
+  appearance: none;
+  border: 1px solid rgba(245, 226, 184, 0.55);
+  background: rgba(28, 22, 16, 0.52);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #FCF9F3;
+  border-radius: 999px;
+  padding: 6px 13px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.ambience-pill.is-playing {
+  background: rgba(182, 142, 69, 0.82);
+  border-color: #F7DFA8;
+  color: #1F1810;
 }
 
 /* 상단 바 (노트르담 장미창 문양 + 석회암 아치 라인) */
@@ -219,19 +401,21 @@ select {
   height: 24px;
 }
 
-/* 카드 & 섹션 (석회암 성소 패널 + 은은한 금빛 이중선) */
+/* 카드 & 섹션 (석회암 성소 반투명 패널 + 은은한 금빛 이중선) */
 .card {
   position: relative;
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: rgba(252, 249, 243, 0.91);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(212, 198, 174, 0.9);
   border-radius: var(--radius-lg);
   padding: 23px 20px;
-  box-shadow: var(--shadow-sm), inset 0 0 0 1px rgba(182, 142, 69, 0.15);
+  box-shadow: var(--shadow-sm), inset 0 0 0 1px rgba(182, 142, 69, 0.18);
   margin-bottom: 16px;
 }
 
 .card-soft {
-  background: var(--surface-soft);
+  background: rgba(242, 234, 219, 0.88);
   border-color: var(--border);
   box-shadow: none;
 }

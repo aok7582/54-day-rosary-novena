@@ -18,6 +18,8 @@
   let beadCooldownTimer = null;
   let justSlidBeadNum = null;
   let audioCtx = null;
+  let ambienceNodes = null;
+  let ambiencePlaying = false;
 
   const SVG_MYSTERIES = new Set([
     'joyful-4',
@@ -88,40 +90,178 @@
     }
   }
 
-  // 잔잔한 나무 묵주알 넘기는 소리 (Web Audio API)
+  function getAudioContext() {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return null;
+    if (!audioCtx) audioCtx = new AudioContextClass();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+  }
+
+  // 잔잔한 나무 묵주알 넘기는 소리 + 석조 성당의 은은한 잔향
   function playBeadClickSound() {
     if (!state.beadSound) return;
     try {
-      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContextClass) return;
-      if (!audioCtx) audioCtx = new AudioContextClass();
-      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const ctx = getAudioContext();
+      if (!ctx) return;
 
-      const now = audioCtx.currentTime;
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      const filter = audioCtx.createBiquadFilter();
+      const triggerHit = (delaySec, vol) => {
+        const now = ctx.currentTime + delaySec;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const filter = ctx.createBiquadFilter();
 
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(520, now);
-      osc.frequency.exponentialRampToValueAtTime(210, now + 0.045);
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(510, now);
+        osc.frequency.exponentialRampToValueAtTime(205, now + 0.048);
 
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(950, now);
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(delaySec > 0 ? 640 : 920, now);
 
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.11, now + 0.004);
-      gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.055);
+        gain.gain.setValueAtTime(0.0008, now);
+        gain.gain.linearRampToValueAtTime(vol, now + 0.004);
+        gain.gain.exponentialRampToValueAtTime(0.0006, now + 0.062);
 
-      osc.connect(filter);
-      filter.connect(gain);
-      gain.connect(audioCtx.destination);
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
 
-      osc.start(now);
-      osc.stop(now + 0.06);
+        osc.start(now);
+        osc.stop(now + 0.068);
+      };
+
+      triggerHit(0, 0.11);
+      triggerHit(0.095, 0.026);
     } catch {
       // 오디오 미지원 환경 무시
     }
+  }
+
+  // 파리 노트르담 대성당의 먼 청동 종소리 (기도 시작·마침 시 은은하게 울림)
+  function playCathedralBell() {
+    if (!state.beadSound) return;
+    try {
+      const ctx = getAudioContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const partials = [
+        { freq: 196.0, gain: 0.065, decay: 3.8 },
+        { freq: 392.0, gain: 0.032, decay: 2.9 },
+        { freq: 466.16, gain: 0.018, decay: 2.2 },
+        { freq: 587.33, gain: 0.014, decay: 1.9 }
+      ];
+
+      partials.forEach(({ freq, gain: peak, decay }) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(peak, now + 0.035);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + decay);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + decay + 0.05);
+      });
+    } catch {
+      // 무시
+    }
+  }
+
+  // 성당 내부의 고요한 오르간 잔향 분위기 소리 켜기/끄기
+  function toggleCathedralAmbience() {
+    try {
+      const ctx = getAudioContext();
+      if (!ctx) return;
+
+      if (ambiencePlaying && ambienceNodes) {
+        const { master, oscs, lfo } = ambienceNodes;
+        const now = ctx.currentTime;
+        master.gain.cancelScheduledValues(now);
+        master.gain.setValueAtTime(master.gain.value, now);
+        master.gain.linearRampToValueAtTime(0.0001, now + 0.75);
+        setTimeout(() => {
+          oscs.forEach((o) => {
+            try { o.stop(); } catch {}
+          });
+          try { lfo.stop(); } catch {}
+        }, 820);
+        ambienceNodes = null;
+        ambiencePlaying = false;
+        showToast('성당 분위기 소리를 껐습니다.');
+        render();
+        return;
+      }
+
+      const master = ctx.createGain();
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(420, ctx.currentTime);
+
+      const now = ctx.currentTime;
+      master.gain.setValueAtTime(0.0001, now);
+      master.gain.linearRampToValueAtTime(0.038, now + 1.4);
+
+      const freqs = [130.81, 196.0, 261.63, 293.66]; // C3, G3, C4, D4 (따뜻한 성당 화음)
+      const oscs = freqs.map((f, idx) => {
+        const osc = ctx.createOscillator();
+        const og = ctx.createGain();
+        osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
+        osc.frequency.setValueAtTime(f, now);
+        og.gain.setValueAtTime(idx < 2 ? 0.32 : 0.16, now);
+        osc.connect(og);
+        og.connect(filter);
+        osc.start(now);
+        return osc;
+      });
+
+      // 아주 느린 호흡 같은 울림
+      const lfo = ctx.createOscillator();
+      const lfoGain = ctx.createGain();
+      lfo.type = 'sine';
+      lfo.frequency.setValueAtTime(0.085, now);
+      lfoGain.gain.setValueAtTime(95, now);
+      lfo.connect(lfoGain);
+      lfoGain.connect(filter.frequency);
+      lfo.start(now);
+
+      filter.connect(master);
+      master.connect(ctx.destination);
+
+      ambienceNodes = { master, oscs, lfo };
+      ambiencePlaying = true;
+      showToast('성당의 고요한 울림을 켰습니다.');
+      render();
+    } catch {
+      showToast('이 기기에서는 성당 분위기 소리를 재생할 수 없습니다.');
+    }
+  }
+
+  function renderSanctuaryBanner(compact = false) {
+    const candles = Array.from({ length: 5 }, () => `
+      <span class="votive-candle" aria-hidden="true">
+        <span class="candle-flame"></span>
+        <span class="candle-wax"></span>
+      </span>
+    `).join('');
+
+    return `
+      <section class="sanctuary-banner ${compact ? 'is-compact' : ''}">
+        <img class="sanctuary-banner-img" src="./images/notre-dame-rose-arch.jpg" alt="노트르담 대성당 장미창과 석조 아치" />
+        <div class="sanctuary-banner-overlay">
+          <div>
+            <div class="sanctuary-caption">노트르담 성당의 고요한 빛 안에서</div>
+            <div class="sanctuary-subcaption">
+              <button type="button" id="btn-toggle-ambience" class="ambience-pill ${ambiencePlaying ? 'is-playing' : ''}" style="margin-top:7px;">
+                ${ambiencePlaying ? '성당 울림 켜짐 · 끄기' : '성당 울림 켜기'}
+              </button>
+            </div>
+          </div>
+          <div class="candle-row" aria-label="봉헌 촛불">${candles}</div>
+        </div>
+      </section>
+    `;
   }
 
   function startNextCycle() {
@@ -708,6 +848,7 @@
       : `완료한 기도 ${counts.total}일 · 전체 제${info.overallNovena}구일기도`;
 
     container.innerHTML = `
+      ${renderSanctuaryBanner(false)}
       ${statusBanner}
       <section class="card">
         <div class="badge-row">
@@ -761,7 +902,13 @@
       nextCycleBtn.addEventListener('click', startNextCycle);
     }
 
+    const ambBtn = document.getElementById('btn-toggle-ambience');
+    if (ambBtn) {
+      ambBtn.addEventListener('click', toggleCathedralAmbience);
+    }
+
     document.getElementById('btn-start-prayer').addEventListener('click', () => {
+      playCathedralBell();
       activeDay = viewingDay;
       ensurePrayerSession(viewingDay);
       currentTab = 'pray';
@@ -935,6 +1082,7 @@
       `;
 
     container.innerHTML = `
+      ${renderSanctuaryBanner(true)}
       ${
         isViewingOtherDay
           ? `<div class="banner"><span>${viewingDay}일차 기도를 바치고 있습니다.</span><button type="button" id="btn-pray-back-today" class="btn btn-secondary btn-small">오늘로</button></div>`
@@ -961,6 +1109,11 @@
     `;
 
     // 이벤트 연결
+    const prayAmbBtn = document.getElementById('btn-toggle-ambience');
+    if (prayAmbBtn) {
+      prayAmbBtn.addEventListener('click', toggleCathedralAmbience);
+    }
+
     const backBtn = document.getElementById('btn-pray-back-today');
     if (backBtn) {
       backBtn.addEventListener('click', () => {
@@ -1110,6 +1263,7 @@
     const finishBtn = document.getElementById('btn-finish-day');
     if (finishBtn) {
       finishBtn.addEventListener('click', () => {
+        playCathedralBell();
         toggleDayCompleted(viewingDay, true);
         activeDay = null;
         state.prayerSession = { day: getNextUncompletedDay(), stepIndex: 0, beadCount: 0 };

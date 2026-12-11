@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rosary-54-v5';
+const CACHE_NAME = 'rosary-54-v6';
 const ASSETS = [
   './',
   './index.html',
@@ -9,7 +9,9 @@ const ASSETS = [
   './manifest.webmanifest',
   './icons/apple-touch-icon.png',
   './icons/icon-192.png',
-  './icons/icon-512.png'
+  './icons/icon-512.png',
+  './images/notre-dame-nave.jpg',
+  './images/notre-dame-rose-arch.jpg'
 ];
 
 self.addEventListener('install', (event) => {
