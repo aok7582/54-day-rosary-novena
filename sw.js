@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rosary-54-v9';
+const CACHE_NAME = 'rosary-54-v10';
 const ASSETS = [
   './',
   './index.html',
@@ -11,7 +11,27 @@ const ASSETS = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './images/notre-dame-nave.jpg',
-  './images/notre-dame-rose-arch.jpg'
+  './images/notre-dame-rose-arch.jpg',
+  './images/joyful-1.jpg',
+  './images/joyful-2.jpg',
+  './images/joyful-3.jpg',
+  './images/joyful-4.jpg',
+  './images/joyful-5.jpg',
+  './images/sorrowful-1.jpg',
+  './images/sorrowful-2.jpg',
+  './images/sorrowful-3.jpg',
+  './images/sorrowful-4.jpg',
+  './images/sorrowful-5.jpg',
+  './images/glorious-1.jpg',
+  './images/glorious-2.jpg',
+  './images/glorious-3.jpg',
+  './images/glorious-4.jpg',
+  './images/glorious-5.jpg',
+  './images/luminous-1.jpg',
+  './images/luminous-2.jpg',
+  './images/luminous-3.jpg',
+  './images/luminous-4.jpg',
+  './images/luminous-5.jpg'
 ];
 
 self.addEventListener('install', (event) => {
@@ -36,6 +56,9 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
+
   event.respondWith(
     caches.match(event.request).then((cached) => {
       const networkFetch = fetch(event.request)
