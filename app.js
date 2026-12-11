@@ -20,6 +20,7 @@
   let audioCtx = null;
   let ambienceNodes = null;
   let ambiencePlaying = false;
+  let prayerTimerInterval = null;
 
   function getMysteryImageUrl(mysteryKey, decadeNum) {
     return `./images/${mysteryKey}-${decadeNum}.jpg`;
@@ -52,7 +53,10 @@
       prayerSession: {
         day: 1,
         stepIndex: 0,
-        beadCount: 0
+        beadCount: 0,
+        elapsedSec: 0,
+        startedAtMs: null,
+        isPaused: false
       }
     };
   }
@@ -836,13 +840,91 @@
     });
   }
 
+  // 기도 타이머 유틸리티 (화면 잠금·탭 전환 후에도 정확한 소요 시간 유지)
+  function getSessionElapsedSec(session = state.prayerSession) {
+    if (!session) return 0;
+    const base = Math.max(0, Number(session.elapsedSec) || 0);
+    if (session.startedAtMs && !session.isPaused) {
+      const delta = Math.max(0, Math.floor((Date.now() - session.startedAtMs) / 1000));
+      return base + delta;
+    }
+    return base;
+  }
+
+  function startPrayerTimer(dayNum) {
+    ensurePrayerSession(dayNum);
+    const s = state.prayerSession;
+    if (!s.startedAtMs && !s.isPaused) {
+      s.startedAtMs = Date.now();
+      saveState();
+    }
+  }
+
+  function togglePrayerTimerPause() {
+    const s = state.prayerSession;
+    if (!s) return;
+    if (s.isPaused || !s.startedAtMs) {
+      s.startedAtMs = Date.now();
+      s.isPaused = false;
+      saveState();
+      showToast('기도 시간 측정을 이어서 진행합니다.');
+    } else {
+      s.elapsedSec = getSessionElapsedSec(s);
+      s.startedAtMs = null;
+      s.isPaused = true;
+      saveState();
+      showToast('기도 시간을 잠시 멈추었습니다.');
+    }
+    render();
+  }
+
+  function formatClockMMSS(totalSec) {
+    const sec = Math.max(0, Math.floor(totalSec || 0));
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    if (h > 0) {
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
+  function formatKoreanDuration(totalSec) {
+    const sec = Math.max(0, Math.floor(totalSec || 0));
+    if (sec <= 0) return '';
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    if (h > 0) {
+      return m > 0 ? `${h}시간 ${m}분` : `${h}시간`;
+    }
+    if (m > 0) {
+      return s > 0 ? `${m}분 ${s}초` : `${m}분`;
+    }
+    return `${s}초`;
+  }
+
+  function syncLiveTimerDisplay() {
+    const el = document.getElementById('prayer-timer-value');
+    if (el && currentTab === 'pray') {
+      el.textContent = formatClockMMSS(getSessionElapsedSec());
+    }
+  }
+
+  function startLiveTimerTicker() {
+    if (prayerTimerInterval) clearInterval(prayerTimerInterval);
+    prayerTimerInterval = setInterval(syncLiveTimerDisplay, 1000);
+  }
+
   function startNextCycle() {
     const finishedCycleNum = state.currentCycle || 1;
+    const cycleDurationSec = getCurrentCycleDurationSec();
     const record = {
       cycleNumber: finishedCycleNum,
       startedAt: state.cycleStartedAt || state.startDate || getTodayString(),
       completedAt: new Date().toISOString(),
       totalDays: 54,
+      totalDurationSec: cycleDurationSec,
       mysteryMode: state.mysteryMode,
       intentions: state.intentions.map((s) => s.trim()).filter(Boolean)
     };
@@ -851,7 +933,7 @@
     state.cycleStartedAt = getTodayString();
     state.startDate = getTodayString();
     state.completedDays = {};
-    state.prayerSession = { day: 1, stepIndex: 0, beadCount: 0 };
+    state.prayerSession = { day: 1, stepIndex: 0, beadCount: 0, elapsedSec: 0, startedAtMs: null, isPaused: false };
     activeDay = null;
     selectedProgressDay = 1;
     saveState();
@@ -957,11 +1039,48 @@
     return getNextUncompletedDay();
   }
 
-  function getCompletedDate(dayNum) {
+  function getDayRecord(dayNum) {
     const val = state.completedDays[String(dayNum)];
-    if (!val || typeof val !== 'string') return null;
-    const d = new Date(val);
-    return Number.isNaN(d.getTime()) ? null : d;
+    if (!val) return null;
+    if (typeof val === 'string') {
+      const d = new Date(val);
+      return {
+        completedAt: Number.isNaN(d.getTime()) ? null : d,
+        durationSec: null
+      };
+    }
+    if (typeof val === 'object') {
+      const d = val.completedAt ? new Date(val.completedAt) : null;
+      return {
+        completedAt: d && !Number.isNaN(d.getTime()) ? d : null,
+        durationSec: typeof val.durationSec === 'number' && val.durationSec > 0 ? val.durationSec : null
+      };
+    }
+    return null;
+  }
+
+  function getCompletedDate(dayNum) {
+    const rec = getDayRecord(dayNum);
+    return rec ? rec.completedAt : null;
+  }
+
+  function getCompletedDurationSec(dayNum) {
+    const rec = getDayRecord(dayNum);
+    return rec ? rec.durationSec : null;
+  }
+
+  function getCurrentCycleDurationSec() {
+    let total = 0;
+    for (let d = 1; d <= 54; d++) {
+      const sec = getCompletedDurationSec(d);
+      if (sec) total += sec;
+    }
+    return total;
+  }
+
+  function getLifetimeDurationSec() {
+    const past = (state.completedCycles || []).reduce((acc, c) => acc + (Number(c.totalDurationSec) || 0), 0);
+    return past + getCurrentCycleDurationSec();
   }
 
   function getDayInfo(dayNum) {
@@ -979,6 +1098,7 @@
     const mystery = prayerData.mysteries[mysteryKey];
     const dateObj = state.startDate ? addDays(state.startDate, clamped - 1) : null;
     const completedDate = getCompletedDate(clamped);
+    const durationSec = getCompletedDurationSec(clamped);
 
     return {
       day: clamped,
@@ -991,7 +1111,8 @@
       mysteryKey,
       mystery,
       dateObj,
-      completedDate
+      completedDate,
+      durationSec
     };
   }
 
@@ -1028,11 +1149,15 @@
     return Boolean(state.completedDays[String(dayNum)]);
   }
 
-  function toggleDayCompleted(dayNum, forceValue = null) {
+  function toggleDayCompleted(dayNum, forceValue = null, durationSec = null) {
     const key = String(dayNum);
     const nextVal = forceValue !== null ? forceValue : !isDayCompleted(dayNum);
     if (nextVal) {
-      state.completedDays[key] = new Date().toISOString();
+      const cleanSec = typeof durationSec === 'number' && durationSec > 0 ? Math.floor(durationSec) : null;
+      state.completedDays[key] = {
+        completedAt: new Date().toISOString(),
+        durationSec: cleanSec
+      };
     } else {
       delete state.completedDays[key];
     }
@@ -1199,7 +1324,14 @@
 
   function ensurePrayerSession(dayNum) {
     if (!state.prayerSession || state.prayerSession.day !== dayNum) {
-      state.prayerSession = { day: dayNum, stepIndex: 0, beadCount: 0 };
+      state.prayerSession = {
+        day: dayNum,
+        stepIndex: 0,
+        beadCount: 0,
+        elapsedSec: 0,
+        startedAtMs: null,
+        isPaused: false
+      };
       saveState();
     }
   }
@@ -1415,8 +1547,9 @@
       ? `${viewingDay}일차 완료됨 (눌러서 취소)`
       : `${viewingDay}일차 완료`;
 
+    const durLabel = info.durationSec ? ` · ${formatKoreanDuration(info.durationSec)}` : '';
     const subText = info.completedDate
-      ? `완료 시각: ${formatKoreanDateTime(info.completedDate)} · 전체 제${info.overallNovena}구일기도`
+      ? `완료 시각: ${formatKoreanDateTime(info.completedDate)}${durLabel} · 전체 제${info.overallNovena}구일기도`
       : `완료한 기도 ${counts.total}일 · 전체 제${info.overallNovena}구일기도`;
 
     container.innerHTML = `
@@ -1479,7 +1612,7 @@
     document.getElementById('btn-start-prayer').addEventListener('click', () => {
       playCathedralBell();
       activeDay = viewingDay;
-      ensurePrayerSession(viewingDay);
+      startPrayerTimer(viewingDay);
       currentTab = 'pray';
       render();
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1487,15 +1620,27 @@
 
     document.getElementById('btn-toggle-complete').addEventListener('click', () => {
       const next = !isDayCompleted(viewingDay);
-      toggleDayCompleted(viewingDay, next);
+      const elapsed =
+        next && state.prayerSession && state.prayerSession.day === viewingDay
+          ? getSessionElapsedSec(state.prayerSession)
+          : null;
+      toggleDayCompleted(viewingDay, next, elapsed);
       if (next) {
         activeDay = null;
-        state.prayerSession = { day: getNextUncompletedDay(), stepIndex: 0, beadCount: 0 };
+        state.prayerSession = {
+          day: getNextUncompletedDay(),
+          stepIndex: 0,
+          beadCount: 0,
+          elapsedSec: 0,
+          startedAtMs: null,
+          isPaused: false
+        };
         saveState();
       }
+      const durToast = next && elapsed > 0 ? ` · ${formatKoreanDuration(elapsed)}` : '';
       showToast(
         next
-          ? `${viewingDay}일차 기도를 완료로 기록했습니다 (${formatKoreanTime(new Date())}).`
+          ? `${viewingDay}일차 기도를 완료로 기록했습니다 (${formatKoreanTime(new Date())}${durToast}).`
           : `${viewingDay}일차 완료 표시를 해제했습니다.`
       );
       render();
@@ -1510,7 +1655,7 @@
   // 기도 안내 화면
   function renderPray(container, phaseClass) {
     const viewingDay = getViewingDay();
-    ensurePrayerSession(viewingDay);
+    startPrayerTimer(viewingDay);
     const { info, steps } = buildPrayerSteps(viewingDay);
     const session = state.prayerSession;
 
@@ -1650,8 +1795,21 @@
         </div>
       `;
 
+    const timerPaused = Boolean(session.isPaused);
+    const timerFormatted = formatClockMMSS(getSessionElapsedSec(session));
+
     container.innerHTML = `
       ${renderSanctuaryBanner(true)}
+      <div class="prayer-timer-bar" aria-label="기도 시간 타이머">
+        <div class="prayer-timer-info">
+          <span class="prayer-timer-dot ${timerPaused ? 'is-paused' : ''}" aria-hidden="true"></span>
+          <span>기도 시간</span>
+          <span id="prayer-timer-value" class="prayer-timer-value">${timerFormatted}</span>
+        </div>
+        <button type="button" id="btn-timer-toggle" class="btn btn-soft btn-small" style="min-height:34px; padding:5px 12px;">
+          ${timerPaused ? '계속' : '일시 정지'}
+        </button>
+      </div>
       ${
         isViewingOtherDay
           ? `<div class="banner"><span>${viewingDay}일차 기도를 바치고 있습니다.</span><button type="button" id="btn-pray-back-today" class="btn btn-secondary btn-small">오늘로</button></div>`
@@ -1680,6 +1838,11 @@
     // 이벤트 연결
     bindSanctuaryControls(container);
 
+    const timerToggleBtn = document.getElementById('btn-timer-toggle');
+    if (timerToggleBtn) {
+      timerToggleBtn.addEventListener('click', togglePrayerTimerPause);
+    }
+
     const backBtn = document.getElementById('btn-pray-back-today');
     if (backBtn) {
       backBtn.addEventListener('click', () => {
@@ -1692,7 +1855,8 @@
       pill.addEventListener('click', () => {
         const targetIdx = groupFirstIdx[pill.dataset.group];
         if (targetIdx !== undefined) {
-          state.prayerSession = { day: viewingDay, stepIndex: targetIdx, beadCount: 0 };
+          state.prayerSession.stepIndex = targetIdx;
+          state.prayerSession.beadCount = 0;
           saveState();
           render();
           window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1830,11 +1994,20 @@
     if (finishBtn) {
       finishBtn.addEventListener('click', () => {
         playCathedralBell();
-        toggleDayCompleted(viewingDay, true);
+        const elapsedSec = getSessionElapsedSec(state.prayerSession);
+        toggleDayCompleted(viewingDay, true, elapsedSec);
         activeDay = null;
-        state.prayerSession = { day: getNextUncompletedDay(), stepIndex: 0, beadCount: 0 };
+        state.prayerSession = {
+          day: getNextUncompletedDay(),
+          stepIndex: 0,
+          beadCount: 0,
+          elapsedSec: 0,
+          startedAtMs: null,
+          isPaused: false
+        };
         saveState();
-        showToast(`${viewingDay}일차 묵주기도를 완료했습니다 (${formatKoreanTime(new Date())}).`);
+        const durStr = elapsedSec > 0 ? ` · ${formatKoreanDuration(elapsedSec)}` : '';
+        showToast(`${viewingDay}일차 묵주기도를 완료했습니다 (${formatKoreanTime(new Date())}${durStr}).`);
         currentTab = 'progress';
         selectedProgressDay = viewingDay;
         render();
@@ -1845,7 +2018,14 @@
     const restartBtn = document.getElementById('btn-restart-prayer');
     if (restartBtn) {
       restartBtn.addEventListener('click', () => {
-        state.prayerSession = { day: viewingDay, stepIndex: 0, beadCount: 0 };
+        state.prayerSession = {
+          day: viewingDay,
+          stepIndex: 0,
+          beadCount: 0,
+          elapsedSec: 0,
+          startedAtMs: Date.now(),
+          isPaused: false
+        };
         saveState();
         render();
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1900,12 +2080,15 @@
     if (selDone) selStatusText = '완료';
     else if (selIsCurrentNext) selStatusText = '다음 기도';
 
+    const selDurText = selInfo.durationSec ? ` · 소요 시간: ${formatKoreanDuration(selInfo.durationSec)}` : '';
     const selSubtitle = selDone && selInfo.completedDate
-      ? `기도 시각: ${formatKoreanDateTime(selInfo.completedDate)}`
-      : '기도를 마친 뒤 날짜와 시각이 함께 기록됩니다.';
+      ? `기도 시각: ${formatKoreanDateTime(selInfo.completedDate)}${selDurText}`
+      : '기도를 마친 뒤 날짜, 시각, 소요 시간이 함께 기록됩니다.';
 
     const completedCyclesList = state.completedCycles || [];
     const lifetimeDays = completedCyclesList.length * 54 + counts.total;
+    const lifetimeDurationSec = getLifetimeDurationSec();
+    const lifetimeDurationText = lifetimeDurationSec > 0 ? formatKoreanDuration(lifetimeDurationSec) : '0분';
 
     const cycleHistoryHtml =
       completedCyclesList.length > 0
@@ -1914,6 +2097,7 @@
               const startObj = parseYMD(c.startedAt);
               const endObj = c.completedAt ? new Date(c.completedAt) : null;
               const dateRange = `${startObj ? formatKoreanDate(startObj) : c.startedAt} ~ ${endObj && !Number.isNaN(endObj.getTime()) ? formatKoreanDate(endObj) : ''}`;
+              const durBadge = c.totalDurationSec > 0 ? ` · 총 ${formatKoreanDuration(c.totalDurationSec)}` : '';
               const intText = Array.isArray(c.intentions) && c.intentions.length > 0
                 ? `<div class="cycle-history-intentions">지향: ${escapeHtml(c.intentions.join(' · '))}</div>`
                 : '';
@@ -1923,7 +2107,7 @@
                     <span class="cycle-history-title">제${c.cycleNumber}차 54일 묵주기도</span>
                     <span class="badge badge-done">54일 완료</span>
                   </div>
-                  <div class="cycle-history-dates">${escapeHtml(dateRange)}</div>
+                  <div class="cycle-history-dates">${escapeHtml(dateRange)}${escapeHtml(durBadge)}</div>
                   ${intText}
                 </li>
               `;
@@ -1934,7 +2118,7 @@
     container.innerHTML = `
       <section class="card">
         <h2 class="card-title">누적 순환 기록</h2>
-        <div class="summary-grid" style="margin-bottom:0;">
+        <div class="summary-grid" style="margin-bottom:10px;">
           <div class="summary-box">
             <div class="summary-label">현재 여정</div>
             <div class="summary-value">제${state.currentCycle}차</div>
@@ -1947,6 +2131,10 @@
             <div class="summary-label">누적 기도</div>
             <div class="summary-value">${lifetimeDays}일</div>
           </div>
+        </div>
+        <div class="summary-box" style="margin-bottom:0;">
+          <div class="summary-label">누적 기도 시간</div>
+          <div class="summary-value">${escapeHtml(lifetimeDurationText)}</div>
         </div>
         ${
           allDone
@@ -2618,6 +2806,7 @@
       prayerData = await loadPrayers();
       render();
       startReminderWatcher();
+      startLiveTimerTicker();
     } catch {
       const main = document.getElementById('main-content');
       if (main) {

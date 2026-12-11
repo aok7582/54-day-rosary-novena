@@ -832,6 +832,51 @@ body.is-immersive .app-shell {
 }
 
 /* 기도 안내 화면 */
+.prayer-timer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  border-radius: var(--radius-md);
+  background: rgba(252, 249, 243, 0.86);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(182, 142, 69, 0.38);
+  box-shadow: var(--shadow-sm);
+}
+
+.prayer-timer-info {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.prayer-timer-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 0 3px rgba(182, 142, 69, 0.25);
+}
+
+.prayer-timer-dot.is-paused {
+  background: var(--text-subtle);
+  box-shadow: none;
+}
+
+.prayer-timer-value {
+  font-family: var(--font-serif);
+  font-size: 1.04rem;
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
 .step-pills {
   display: flex;
   gap: 6px;
